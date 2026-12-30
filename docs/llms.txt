@@ -1,0 +1,15 @@
+# EITO RGB
+
+> Programa gratis y de código abierto (MIT) para Windows 11 que controla el teclado magnético Attack Shark R82 HE por cable: luces RGB, activación por tecla, Rapid Trigger, SnapKey, macros, teclas con Fn, perfiles y frecuencia de sondeo. Alternativa a GearHub (qmk.top) para ese modelo. No es oficial. La interfaz está en español.
+> Free, open source (MIT) Windows 11 software for the wired Attack Shark R82 HE keyboard. A GearHub (qmk.top) alternative for that model. Not official. The interface is in Spanish.
+
+- Solo escribe en USB 3151:502D, ID 2844, firmware V0507. Con otros teclados no envía nada.
+- Es una beta. Macros, Fn, perfiles, frecuencia, SnapKey, Movimiento y Pantalla aún no se han comprobado en un teclado real.
+
+## Enlaces
+
+- [Página](https://eito-tv.github.io/eito-rgb/): qué hace, qué se ha probado y preguntas
+- [English page](https://eito-tv.github.io/eito-rgb/en/)
+- [Código y README](https://github.com/eito-tv/eito-rgb)
+- [Descargas](https://github.com/eito-tv/eito-rgb/releases)
+- [Protocolo del teclado](https://github.com/eito-tv/eito-rgb/blob/main/Protocolo.md): órdenes HID del R82 HE (chip RY5088), en español

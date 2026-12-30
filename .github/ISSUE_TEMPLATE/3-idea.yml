@@ -1,0 +1,10 @@
+name: Una idea
+description: Algo que te gustaría tener. A feature you would like.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría poder hacer?
+      description: Cuéntalo como te salga. No hace falta saber cómo se programa.
+    validations: {required: true}

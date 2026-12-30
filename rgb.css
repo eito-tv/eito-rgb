@@ -1,0 +1,73 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#83f2cd;--line:#2a343e;--muted:#a5b2c1}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#17232e55,transparent 70%),#0c1016;color:#eff4fb;font:14px/1.4 "Segoe UI",sans-serif}
+main{width:min(1120px,94vw);margin:auto;padding:clamp(14px,3vh,42px) 0}
+header,.row,.toolbar,.under,.ranges label,.color,button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.toolbar,.under,.spread{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{color:var(--mint);font-size:21px;letter-spacing:2px}
+.brand b{color:white}.brand span,#msg{color:var(--mint)}
+.badge{color:#adf3df;background:#162e2b;border:1px solid #275149;border-radius:20px;font-size:12px;padding:5px 12px}
+.badge:before{content:"";display:inline-block;width:6px;height:6px;background:var(--mint);margin:0 7px 2px 0;border-radius:50%}
+.toolbar{margin:17px 0}
+button,select,input[type=text],.color{border:1px solid #36414e;background:#1b222d;font:inherit;color:inherit;cursor:pointer;padding:8px 13px;border-radius:8px;min-height:37px}
+select{padding-right:7px}#profiles{min-width:178px;max-width:245px}
+button{justify-content:center;font-weight:500;gap:7px}
+button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button:disabled,input:disabled{opacity:.44;cursor:default}
+button:enabled:hover,select:hover,.color:hover{border-color:#92b2c2;filter:brightness(1.14)}
+.primary{color:#092b22;border-color:var(--mint);background:var(--mint);font-weight:650}
+.flat{background:transparent;border-color:transparent;color:#c7d2e0;padding:6px}
+:focus-visible{outline:2px solid white;outline-offset:2px}
+.scroll{overflow-x:auto}
+#board{isolation:isolate;display:grid;grid-template-columns:repeat(64,1fr);grid-template-rows:repeat(6,clamp(38px,min(6vh,5vw),58px));gap:7px 0;padding:15px 12px;position:relative;min-width:744px;background:#080b11;border-radius:17px;border:1px solid #34414f;box-shadow:inset 0 1px 4px #ffffff0e,inset 0 -4px 6px #0008}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.key{margin:0 3px;position:relative;padding:0;min-height:0;background:linear-gradient(160deg,#111725bb,#050810e3);color:#fff;border:2px solid transparent;background-clip:padding-box;border-radius:8px;font:600 clamp(11px,1.1vw,14px) "Segoe UI",sans-serif;box-shadow:inset 0 -3px 2px #0005;text-shadow:0 1px 3px #0009}
+.key[aria-pressed=true]{background:linear-gradient(160deg,#0a0f1922,#06091280);background-clip:padding-box}
+.key[aria-pressed=true]:after{content:"";position:absolute;right:5px;top:5px;width:5px;height:5px;border-radius:50%;background:white}
+.key:enabled:hover{border-color:white}
+.under{padding:10px 2px;color:var(--muted);font-size:13px}.under strong{color:white}
+#pause{min-width:100px}
+.panels{display:grid;grid-template-columns:.93fr 1fr 1.1fr;gap:14px}
+.panel,details,dialog{background:#121922;border:1px solid var(--line);border-radius:14px;padding:15px}
+.panel{display:grid;align-content:start;gap:12px}
+h2{margin:0;font-size:16px;font-weight:600}
+.color{padding:3px 10px 3px 5px;gap:7px;font:14px Consolas,monospace}
+input{accent-color:var(--mint);cursor:pointer;margin:0}
+input[type=color]{border:none;width:30px;height:28px;background:transparent;padding:0}
+input::-webkit-color-swatch-wrapper{padding:0}input::-webkit-color-swatch{border:1px solid #ffffff30;border-radius:5px}
+.swatches{gap:17px}#palette{gap:9px}
+.dot{background:var(--color);width:24px;height:24px;min-height:0;border-radius:50%;border:1px solid #ffffff30;padding:0}
+.dot[aria-pressed=true]{outline:1px solid white;outline-offset:3px}
+details{padding:12px 17px}summary{cursor:pointer;font-weight:600}
+#rate,summary span,p,.toolbar label,.device{color:var(--muted)}#rate,summary span{font-size:13px;font-weight:400}
+#msg{flex:1}#error{color:#ffb9a9}
+dialog::backdrop{background:#0009}dialog label{display:grid;gap:7px;margin:15px 0}
+[hidden]{display:none!important}
+
+.key[data-step]{background:linear-gradient(160deg,#10142605,#0b102840);background-clip:padding-box;font-size:17px;text-shadow:0 1px 3px #000,0 0 6px #0009}
+.key[data-step]:before{content:attr(data-step);position:absolute;right:3px;top:2px;font-size:10px;line-height:14px;min-width:14px;border-radius:4px;background:#0a0e1daa}
+.signature{background:linear-gradient(125deg,#1c232d,#131a23);border-color:#435061}
+.signature h2:before{content:"✦";margin-right:7px;color:#ffda72}
+.signature .row label,.signature label.row{font-size:13px}
+#order{gap:7px}
+#order label{display:flex;position:relative;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;font-size:15px;font-weight:650;color:white;background:#0b111b;border:1px solid #354155;border-radius:8px;cursor:pointer}
+#order label.covered{opacity:.6;text-decoration:line-through}
+#order label:hover{border-color:white}
+#order label+label:before{content:"›";position:absolute;left:-7px;color:#899eb7}
+#order input{height:22px;width:22px}
+#editOrder[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.slider{display:flex;gap:8px;align-items:center;font-size:13px;min-height:24px}
+.slider output{min-width:39px;text-align:right;font-variant-numeric:tabular-nums}
+.panel .row{gap:8px}
+.panel button,.panel select{padding:7px 9px;font-size:13px}
+.panel .swatches{display:grid;justify-items:start;gap:16px;margin:3px 0 8px}
+#palette{gap:9px}
+#palette .dot{width:23px;height:23px;padding:0}
+.panel #palette{gap:9px}
+@media(max-width:1110px){.panels{grid-template-columns:1fr 1fr}.signature{grid-column:1/-1;grid-row:1;grid-template-columns:1fr 1fr;align-items:center}.signature h2{margin-right:10px}.signature .spread{justify-content:start}}
+@media(max-width:720px){.panels,.signature{grid-template-columns:1fr}.row,.toolbar{gap:8px}button,select{padding:7px 9px}.panel{padding:14px}.under{align-items:start}#msg{flex-basis:100%}}
+#order label{border-color:var(--live,#354155);background:color-mix(in srgb,var(--live,#0b111b) 22%,#0b111b)}
+#order label:hover{border-color:white}
+@media(min-width:1111px) and (max-height:800px){main{padding-top:14px}.toolbar{margin:12px 0}header{padding-bottom:10px}}
+

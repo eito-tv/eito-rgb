@@ -1,0 +1,25 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+    paths: ['windows/**', '*.js', '.github/workflows/pruebas.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  motor:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Probar el motor
+        run: dotnet test windows/Tests/EitoRgb.Tests.csproj -c Release --nologo
+      - name: Compilar el programa
+        run: dotnet publish windows/App/EitoRgb.App.csproj -c Release -o salida --nologo

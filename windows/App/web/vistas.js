@@ -1,0 +1,307 @@
+'use strict';
+// Las pestañas. Todas menos Diseños dibujan aquí sobre el tablero del editor. Pulsación y Teclas están en pulsacion.js; Macros y Perfiles, en sus archivos.
+// Aquí se elige y se mira. Lo que cambia el teclado está en teclado.js.
+const encode=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)};
+const decode=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+const colorAt=(frame,i)=>hex([frame[i*3],frame[i*3+1],frame[i*3+2]]);
+const ledsFrom=frame=>items.map((k,i)=>[k.slot,colorAt(frame,i)]);
+// Lo que se lee del teclado viene en cantidad de luz. Se muestra como se ve.
+const asSeen=frame=>frame.map(v=>Math.round(255*(v/255)**(1/lightCurve)));
+const isDark=frame=>frame.every(v=>v===0);
+const show=(id,visible)=>{$(id).hidden=!visible};
+const percent=v=>Math.round(v*100)+' %';
+
+// Lo último que se eligió. Se guarda en ajustes.json y se revisa al abrir.
+const prefs={
+  tab:'disenos',animar:null,
+  efecto:{id:4,velocidad:2,brillo:4,opcion:0,arcoiris:true,color:'#ffcb47'},
+  movimiento:{estilo:'mezcla',arcoiris:false,colores:['#ff182e','#ffcb47'],velocidad:5,brillo:4},
+  musica:{estilo:'barras',arcoiris:true,color:'#ffcb47',sensibilidad:0,brillo:4},
+  pantalla:{estilo:'destaca',pantalla:'',viveza:.5,suavidad:.35,brillo:1},
+  // Los nombres que pusiste, y qué macros tenían algo la última vez que se leyeron.
+  macros:Array(8).fill(''),llenas:Array(8).fill(false),perfiles:Array(4).fill(''),
+  programa:0 // La tecla que toca al próximo programa, de 0 a 11.
+};
+const inRange=(v,min,max)=>typeof v==='number'&&v>=min&&v<=max;
+function readPrefs(text){
+  let saved;try{saved=JSON.parse(text)}catch{return}
+  const take=(target,source,rules)=>{for(const [name,ok] of Object.entries(rules))if(source&&ok(source[name]))target[name]=source[name]};
+  const flag=v=>typeof v==='boolean',unit=v=>inRange(v,0,1),level=v=>inRange(v,.05,1),step=v=>Number.isInteger(v)&&inRange(v,0,4);
+  const names=count=>v=>Array.isArray(v)&&v.length===count&&v.every(n=>typeof n==='string'&&n.length<=24);
+  take(prefs,saved,{tab:v=>v in views||v==='disenos',animar:flag,macros:names(8),perfiles:names(4),llenas:v=>Array.isArray(v)&&v.length===8&&v.every(flag),programa:v=>Number.isInteger(v)&&v>=0&&v<12});
+  take(prefs.efecto,saved?.efecto,{id:v=>Boolean(effectOf(v)),velocidad:step,brillo:step,opcion:v=>Number.isInteger(v)&&inRange(v,0,3),arcoiris:flag,color});
+  take(prefs.movimiento,saved?.movimiento,{estilo:v=>Boolean(motionOf(v)),arcoiris:flag,colores:v=>Array.isArray(v)&&inRange(v.length,1,4)&&v.every(color),
+    velocidad:v=>Number.isInteger(v)&&inRange(v,1,10),brillo:v=>step(v)&&v>0});
+  take(prefs.musica,saved?.musica,{estilo:v=>musicStyles.some(s=>s.id===v),arcoiris:flag,color,
+    sensibilidad:v=>Number.isInteger(v)&&inRange(v,-4,4),brillo:v=>step(v)&&v>0});
+  take(prefs.pantalla,saved?.pantalla,{estilo:v=>screenStyles.some(s=>s.id===v),pantalla:v=>typeof v==='string'&&v.length<64,viveza:unit,suavidad:unit,brillo:level});
+}
+let savingPrefs=null;
+function keepPrefs(){
+  clearTimeout(savingPrefs);
+  savingPrefs=setTimeout(()=>call('ajustes.pagina',{texto:JSON.stringify(prefs)}).catch(()=>{}),400);
+}
+
+const musicStyles=[
+  {id:'barras',name:'Barras',text:'Suben desde abajo: graves a la izquierda, agudos a la derecha.'},
+  {id:'espejo',name:'Espejo',text:'Cada fila se abre desde el centro. Los graves van abajo.'},
+  {id:'filas',name:'Filas',text:'Cada fila es un tono y se llena de izquierda a derecha.'},
+  {id:'golpe',name:'Golpe',text:'Todo el teclado se abre desde el centro con cada golpe.'}
+];
+const screenStyles=[
+  {id:'destaca',name:'Color que destaca',text:'Todo el teclado toma el color más vivo de la pantalla.'},
+  {id:'promedio',name:'Color promedio',text:'Todo el teclado toma la mezcla de lo que hay en pantalla.'}
+];
+const blend=(colors,at)=>{
+  const place=Math.min(Math.max(at,0),1)*(colors.length-1),i=Math.min(Math.floor(place),colors.length-2),a=rgb(colors[i]),b=rgb(colors[i+1]);
+  return hex(a.map((v,n)=>v+(b[n]-v)*(place-i)));
+};
+// Ejemplo quieto para las miniaturas y la pausa, con el mismo dibujo que hace el teclado (LivePicture.cs).
+function musicSample(style){
+  const {arcoiris,color:own,brillo}=prefs.musica,base=arcoiris?null:rgb(toLight(own)).map(v=>v/255),out=new Uint8Array(240);
+  const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5]}[style];
+  items.forEach((k,i)=>{
+    const side=style==='barras'||style==='filas'?k.col:Math.max(7-k.col,k.col-8);
+    if(style==='barras'?heights[k.col]<6-k.row:side>=lengths[k.row])return;
+    (base??wheel(-21*side)).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
+  });
+  return out;
+}
+const screenSample=style=>{const c=rgb(style==='destaca'?'#ff8a2a':'#7f9a86');return new Uint8Array(240).map((_,i)=>c[i%3]*prefs.pantalla.brillo)};
+
+const thumb=(leds,width=64)=>{const c=document.createElement('canvas');drawLeds(c,leds,width);return c};
+const effectSettings=effect=>({brillo:4,opcion:0,velocidad:2,color:effect.color!==false&&!prefs.efecto.arcoiris?prefs.efecto.color:null});
+const slotName=n=>'Patrón '+(n+1);
+const pictures=()=>kb.imagenes?.map(decode);
+
+// Cada pestaña dice qué hay en la lista, qué se explica y qué se envía si se pone en vivo.
+const views={
+  efectos:{
+    list:'Efectos',pick:'Elige uno',
+    items:()=>[['Con movimiento',e=>!e.reactive&&e.id!==1],['Al pulsar una tecla',e=>e.reactive],['Sin movimiento',e=>e.id===1]].map(([group,test])=>
+      [group,effects.filter(test).map(e=>({id:e.id,name:e.name,leds:()=>ledsFrom(effectStill(e,effectSettings(e)))}))]),
+    current:()=>prefs.efecto.id,choose:id=>{prefs.efecto.id=id;prefs.efecto.opcion=0},
+    text:()=>effectOf(prefs.efecto.id).text
+  },
+  musica:{
+    list:'Música',pick:'Elige un estilo',items:()=>[['',musicStyles.map(s=>({...s,leds:()=>ledsFrom(musicSample(s.id))}))]],
+    current:()=>prefs.musica.estilo,choose:id=>{prefs.musica.estilo=id},
+    text:()=>musicStyles.find(s=>s.id===prefs.musica.estilo).text,
+    content:()=>({tipo:'musica',estilo:prefs.musica.estilo,color:prefs.musica.arcoiris?null:toLight(prefs.musica.color),
+      sensibilidad:2**(prefs.musica.sensibilidad/2),brillo:prefs.musica.brillo})
+  },
+  pantalla:{
+    list:'Pantalla',pick:'Elige un estilo',items:()=>[['',screenStyles.map(s=>({...s,leds:()=>ledsFrom(screenSample(s.id))}))]],
+    current:()=>prefs.pantalla.estilo,choose:id=>{prefs.pantalla.estilo=id},
+    text:()=>screenStyles.find(s=>s.id===prefs.pantalla.estilo).text,
+    content:()=>({tipo:'pantalla',estilo:prefs.pantalla.estilo,pantalla:prefs.pantalla.pantalla||null,viveza:prefs.pantalla.viveza,
+      suavidad:prefs.pantalla.suavidad,brillo:prefs.pantalla.brillo})
+  },
+  memoria:{
+    list:'En el teclado',items:()=>[['',[0,1,2,3,4].map(n=>({id:n,name:slotName(n),note:slotNote(n),leds:()=>pictures()?ledsFrom(asSeen(pictures()[n])):[]}))]],
+    current:()=>memorySlot,choose:id=>{memorySlot=id},
+    text:()=>slotText(memorySlot)
+  }
+};
+let memorySlot=4,tab='disenos';
+const view=()=>views[tab];
+const itemName=()=>view().title?.()??view().items().flatMap(([,list])=>list).find(i=>i.id===view().current()).name;
+function slotNote(n){
+  const all=pictures();
+  return !all?'':n===0?'Protegido':shownSlot()===n?'Se ve ahora':isDark(all[n])?'Vacío':'Con una imagen';
+}
+function slotText(n){
+  const all=pictures();
+  if(!all)return 'Conecta el teclado para ver lo que tiene guardado.';
+  return isDark(all[n])?'Está vacío.':shownSlot()===n?'Es la imagen que muestra ahora tu teclado.':'Está guardada en tu teclado.';
+}
+
+// Dibujo del tablero en estas pestañas.
+let frame=new Uint8Array(240),beating=null,playing=true,drawRun=0,autoPress=0;
+function drawGuest(){
+  items.forEach((k,i)=>{k.display=colorAt(frame,i)});
+  painter.paint();
+}
+const seconds=()=>performance.now()/1000;
+const sentence=Array.from('EITOWASD');
+function press(k){presses.push([k,effectTime()]);if(!playing)drawEffect()}
+const effectTime=seconds;
+function drawEffect(){
+  const e=effectOf(prefs.efecto.id),s=prefs.efecto;
+  paintEffect(frame,e,{brillo:s.brillo,opcion:s.opcion,velocidad:s.velocidad,color:e.color===false||s.arcoiris?null:s.color},effectTime());
+  drawGuest();
+}
+async function beat(run){
+  const start=performance.now();
+  if(tab==='efectos'){
+    if(effectOf(prefs.efecto.id).reactive&&seconds()>autoPress){
+      autoPress=seconds()+.55;press(items.find(k=>k.code==='Key'+sentence[Math.floor(seconds()/.55)%sentence.length]));
+    }
+    drawEffect();
+  }else{
+    let seen;
+    try{seen=await call('vista.fotograma',view().content())}catch(e){seen={problema:e.message}}
+    if(run!==drawRun)return;
+    if(seen.colores){frame=decode(seen.colores);drawGuest()}
+    tellNote(seen);
+  }
+  beating=setTimeout(beat,Math.max(10,50-(performance.now()-start)),run);
+}
+// Vuelve a empezar el dibujo de la pestaña actual, o lo detiene si no se ve.
+function restartBoard(){
+  clearTimeout(beating);const run=++drawRun;
+  if(tab==='disenos'||document.hidden)return;
+  if(inKeys()){drawKeys();return}
+  if(tab==='memoria'){const all=pictures();frame=all?asSeen(all[memorySlot]):new Uint8Array(240);drawGuest();return}
+  if(playing)beat(run);
+  else if(tab==='efectos')drawEffect();
+  else{frame=stillNow();drawGuest()}
+}
+const stillNow=()=>tab==='musica'?musicSample(prefs.musica.estilo):tab==='movimiento'?motionStill():screenSample(prefs.pantalla.estilo);
+document.addEventListener('visibilitychange',restartBoard);
+
+function tellNote(seen={}){
+  if(inKeys()){$('note').textContent=keysNote();return}
+  const still=tab==='memoria'||(tab==='efectos'&&prefs.efecto.id===1);
+  $('play').disabled=still;
+  $('note').textContent=!playing&&!still?'En pausa: pulsa Reanudar para verlo moverse.':tab==='efectos'?(effectOf(prefs.efecto.id).reactive?'Pulsa una tecla del dibujo para probarlo. ':'')+'Así se mueve en tu teclado. En los efectos al azar, las teclas no coinciden una por una.':
+    tab==='movimiento'?(motionNow().figure?'Así se mueve en tu teclado.':'Así se mueve en tu teclado: todas las teclas cambian juntas.'):
+    tab==='memoria'?'El teclado guarda cinco imágenes de colores fijos.':
+    seen.problema??(tab==='musica'&&seen.silencio?(live?.tab==='musica'?'Ahora no suena nada: el teclado espera a oscuras.':'Ahora no suena nada: ves un ritmo de ejemplo.'):'');
+}
+
+function renderList(){
+  const v=view();
+  $('listTitle').textContent=v.pick??v.list;
+  $('list').replaceChildren(...v.items().flatMap(([group,list])=>[
+    ...(group?[Object.assign(document.createElement('h3'),{textContent:group})]:[]),
+    ...list.map(item=>{
+      const b=document.createElement('button'),label=document.createElement('span');
+      label.textContent=item.name;if(item.note)label.append(Object.assign(document.createElement('small'),{textContent:item.note}));
+      if(item.strip)b.append(strip(item.strip));else if(item.leds)b.append(thumb(item.leds()));b.append(label);b.dataset.id=item.id;
+      b.onclick=()=>{v.choose(item.id);if(inKeys()){changed();return}playing=playing||prefs.animar!==false;changed()};
+      return b;
+    })]));
+  markList();
+}
+function markList(){
+  for(const b of $('list').querySelectorAll('button')){
+    const current=b.dataset.id===String(view().current());
+    b.setAttribute('aria-current',current);
+    if(current)b.scrollIntoView({block:'nearest'});
+  }
+}
+
+// Muestra los valores elegidos en los controles.
+function showControls(){
+  const e=effectOf(prefs.efecto.id),fx=prefs.efecto,mu=prefs.musica,sc=prefs.pantalla;
+  if(inKeys()){showKeyControls();return}
+  if(tab==='efectos'){
+    const plain=e.color===false;
+    $('fxRainbow').setAttribute('aria-checked',plain||fx.arcoiris);$('fxSingle').setAttribute('aria-checked',!plain&&!fx.arcoiris);
+    $('fxSingle').disabled=$('fxColor').disabled=plain;$('fxColor').value=fx.color;$('fxSingle').style.setProperty('--chip',fx.color);
+    for(const dot of $('fxDots').children){dot.disabled=plain;dot.setAttribute('aria-pressed',!plain&&!fx.arcoiris&&dot.title===fx.color)}
+    show('fxOptionRow',Boolean(e.options));
+    if(e.options){$('fxOption').replaceChildren(...e.options.map((name,i)=>new Option(name,i)));$('fxOption').value=fx.opcion}
+    $('fxSpeed').disabled=e.speed===false;$('fxSpeed').value=fx.velocidad;$('fxSpeedText').textContent=e.speed===false?'':fx.velocidad+1+' de 5';
+    $('fxLevel').value=fx.brillo;$('fxLevelText').textContent=fx.brillo*25+' %';
+  }else if(tab==='movimiento')showMovement();
+  else if(tab==='musica'){
+    $('muRainbow').setAttribute('aria-checked',mu.arcoiris);$('muSingle').setAttribute('aria-checked',!mu.arcoiris);
+    $('muColor').value=mu.color;$('muSingle').style.setProperty('--chip',mu.color);
+    for(const dot of $('muDots').children)dot.setAttribute('aria-pressed',!mu.arcoiris&&dot.title===mu.color);
+    $('muGain').value=mu.sensibilidad;$('muGainText').textContent=mu.sensibilidad?(mu.sensibilidad>0?'+':'−')+Math.abs(mu.sensibilidad):'Normal';
+    $('muLevel').value=mu.brillo;$('muLevelText').textContent=mu.brillo*25+' %';
+  }else if(tab==='pantalla'){
+    $('scVivid').value=sc.viveza*100;$('scVividText').textContent=percent(sc.viveza);
+    $('scSmooth').value=sc.suavidad*100;$('scSmoothText').textContent=percent(sc.suavidad);
+    $('scLevel').value=sc.brillo*100;$('scLevelText').textContent=percent(sc.brillo);
+    $('scScreen').value=sc.pantalla;
+  }else if(tab==='memoria')showMemory();
+}
+function showMemory(){
+  const all=pictures(),n=memorySlot,ready=kb.conexion==='ready'&&all;
+  $('memTitle').textContent=slotName(n);
+  $('memText').textContent=!all?'Conecta el teclado y pulsa Comprobar.':
+    n===0?'Es el patrón de tu configuración. EITO RGB lo muestra y lo copia al editor, pero nunca escribe en él.':
+    isDark(all[n])?'Está libre. Puedes guardar aquí uno de tus diseños.':'Puedes mostrarlo, copiarlo al editor o guardar un diseño en su lugar. Lo que había se copia antes en este PC.';
+  $('memEdit').disabled=!ready||isDark(all[n]);
+  $('memStore').disabled=!ready||n===0;
+  const b=kb.respaldo;
+  $('memBackup').textContent=!b?'EITO RGB no ha cambiado nada en este teclado, así que no hay nada que recuperar.':
+    'Luz de antes: '+modeName(b.modo)+'. '+b.patrones.map(p=>slotName(p.patron)+': '+(isDark(decode(p.antes))?'vacío':'con otra imagen')).concat('').join('. ')+
+    'Se copió el '+new Date(b.fecha).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+'.';
+}
+
+// Algo cambió en la pestaña: lista, controles, tablero, y el teclado si lo está mostrando en vivo.
+function changed(){
+  markList();showControls();
+  $('viewTitle').textContent=itemName();$('viewText').textContent=view().text();
+  $('play').textContent=playing?'Pausar':'Reanudar';
+  keysDirty=Object.values(drafts).some(d=>d.size);tellDirty();
+  board.inert=tab==='perfiles'||!inKeys()&&!(tab==='efectos'&&effectOf(prefs.efecto.id).reactive);
+  tellNote();restartBoard();keepPrefs();pushLive();showKeyboard();
+}
+function openTab(name){
+  if(tab!==name)stopRecording();
+  const before=tab;tab=prefs.tab=name;
+  if(before!==name){chosen.clear();profileChoice=rateChoice=null;catching=apart=rapidApart=onFn=false;for(const k of items){delete k.b.dataset.note;delete k.b.dataset.rapid;k.b.classList.remove('chosen','draft')}}
+  if(before!==name&&['musica','pantalla','movimiento'].includes(before))call('vista.cerrar').catch(()=>{});
+  document.body.dataset.tab=name;
+  for(const e of document.querySelectorAll('[data-tab]'))if(e!==document.body)e.hidden=!e.dataset.tab.split(' ').includes(name);
+  for(const b of $('tabs').children){
+    const current=b.id==='tab-'+name;b.setAttribute('aria-selected',current);b.tabIndex=current?0:-1;
+  }
+  say('');showWhat(name);
+  guest=name==='disenos'?null:drawGuest;
+  if(name==='disenos'){clearTimeout(beating);drawRun++;board.inert=false;refresh();keepPrefs();showKeyboard();return}
+  if(name==='pantalla')listScreens();
+  if(name==='teclas')listPrograms();
+  if(name==='movimiento'&&!motionLooks.size)loadLooks();
+  renderList();changed();
+  if(inKeys())loadKeys();
+}
+async function listScreens(){
+  let screens=[];try{screens=await call('pantalla.lista')}catch{}
+  $('scScreen').replaceChildren(new Option('Pantalla principal',''),...(screens.length>1?screens.map((s,i)=>new Option('Pantalla '+(i+1)+' ('+s.ancho+' × '+s.alto+')',s.id)):[]));
+  $('scScreen').value=prefs.pantalla.pantalla;
+  if($('scScreen').selectedIndex<0)$('scScreen').value='';
+}
+
+$('tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(b)openTab(b.id.slice(4))};
+$('tabs').onkeydown=e=>{
+  const all=[...$('tabs').children],i=all.indexOf(document.activeElement),next={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:all.length-1}[e.key];
+  if(next===undefined)return;
+  e.preventDefault();const b=all[(next+all.length)%all.length];b.focus();openTab(b.id.slice(4));
+};
+$('play').onclick=()=>{playing=!playing;prefs.animar=playing;changed()};
+// Fuera de Diseños, un clic en una tecla del dibujo la «pulsa» y no edita nada.
+board.addEventListener('click',e=>{
+  if(tab==='disenos')return;
+  e.stopPropagation();
+  const k=items.find(k=>k.b===e.target);if(!k)return;
+  if(inKeys())toggleKey(k);else if(tab==='efectos')press(k);
+},true);
+
+// Controles: cada uno cambia un valor y vuelve a dibujar.
+const bind=(id,apply,event='oninput')=>{$(id)[event]=()=>{apply($(id));changed()}};
+$('fxRainbow').onclick=()=>{prefs.efecto.arcoiris=true;renderList();changed()};
+$('fxSingle').onclick=()=>{prefs.efecto.arcoiris=false;renderList();changed()};
+const singleColor=value=>{prefs.efecto.arcoiris=false;prefs.efecto.color=value;changed()};
+$('fxColor').oninput=()=>singleColor($('fxColor').value);
+$('muRainbow').onclick=()=>{prefs.musica.arcoiris=true;renderList();changed()};
+$('muSingle').onclick=()=>{prefs.musica.arcoiris=false;renderList();changed()};
+const musicColor=value=>{prefs.musica.arcoiris=false;prefs.musica.color=value;changed()};
+$('muColor').oninput=()=>musicColor($('muColor').value);
+$('fxColor').onchange=$('muColor').onchange=renderList;
+for(const [dots,pick] of [['fxDots',singleColor],['muDots',musicColor]])for(const value of ['#ff182e','#ff7a18','#ffcb47','#47f694','#00d5ff','#3d5bff','#915aff','#ff5bc4','#ffffff']){
+  const b=document.createElement('button');b.className='dot';b.title=value;b.setAttribute('aria-label','Color '+value);
+  b.style.setProperty('--color',value);b.onclick=()=>{pick(value);renderList()};$(dots).append(b);
+}
+bind('fxOption',i=>{prefs.efecto.opcion=Number(i.value)});
+bind('fxSpeed',i=>{prefs.efecto.velocidad=Number(i.value)});
+bind('fxLevel',i=>{prefs.efecto.brillo=Number(i.value)});
+bind('muGain',i=>{prefs.musica.sensibilidad=Number(i.value)});
+bind('muLevel',i=>{prefs.musica.brillo=Number(i.value)});
+bind('scScreen',i=>{prefs.pantalla.pantalla=i.value});
+bind('scVivid',i=>{prefs.pantalla.viveza=i.value/100});bind('scSmooth',i=>{prefs.pantalla.suavidad=i.value/100});bind('scLevel',i=>{prefs.pantalla.brillo=i.value/100});

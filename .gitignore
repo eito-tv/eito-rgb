@@ -1,0 +1,14 @@
+# Compilación
+windows/artifacts/
+bin/
+obj/
+/dist/
+__pycache__/
+*.pyc
+# Datos de cada quien: copias y ajustes del teclado
+Respaldos/
+Perfiles/
+EITO-respaldo-*.json
+.vs/
+.vscode/
+*.user

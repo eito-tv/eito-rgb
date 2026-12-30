@@ -1,0 +1,29 @@
+name: Lo probé en mi R82 HE
+description: Cuenta qué te funcionó y qué no. Tell me what worked on your keyboard.
+labels: [probado]
+body:
+  - type: dropdown
+    id: resultado
+    attributes:
+      label: ¿Cómo fue?
+      options: [Todo bien, Funcionó a medias, No funcionó]
+    validations: {required: true}
+  - type: dropdown
+    id: que
+    attributes:
+      label: ¿Qué probaste?
+      multiple: true
+      options: [Diseños, Efectos, Movimiento, Música, Pantalla, Pulsación, Rapid Trigger, SnapKey, Teclas, Teclas con Fn, Abrir programas, Suspender o apagar, Macros, Perfiles, Frecuencia]
+    validations: {required: true}
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Cuéntame
+      description: Qué hiciste, qué esperabas y qué pasó. Si la ventana mostró un aviso, cópialo. No pongas números de serie.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Versión de EITO RGB
+      description: Está en Ayuda.
+      placeholder: 3.4.0

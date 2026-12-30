@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Core/EitoRgb.Core.csproj" />
+  <Project Path="App/EitoRgb.App.csproj" />
+  <Project Path="Tests/EitoRgb.Tests.csproj" />
+</Solution>

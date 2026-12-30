@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>EITO RGB · Attack Shark R82 HE</title>
+<link rel="stylesheet" href="rgb.css">
+<main>
+ <header>
+  <div class="brand row"><svg width="32" height="30" viewBox="0 0 32 30" aria-hidden="true"><path fill="currentColor" d="M8 2H32L28 8H4ZM4 12H25L21 18H0ZM8 22H27L23 28H4Z"/></svg><b>EITO <span>RGB</span></b></div>
+  <div class="row device">Attack Shark R82 HE <span class="badge">Vista previa local</span><button id="prepare" title="Guarda una copia fija en este navegador y abre los controles USB. No cambia el teclado.">Preparar EITO fijo</button></div>
+ </header>
+ <section class="toolbar">
+  <div class="row">
+   <label for="profiles">Perfil</label>
+   <select id="profiles"></select>
+   <button id="save" class="primary">Guardar perfil</button><button id="copy">Guardar como…</button>
+   <button id="delete" title="Eliminar perfil local" aria-label="Eliminar perfil local"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+  </div>
+  <div class="row">
+   <input type="file" id="input" accept=".json,application/json" hidden>
+   <button class="flat" id="load"><svg viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"/></svg>Importar</button>
+   <button class="flat" id="export"><svg viewBox="0 0 24 24"><path d="M12 3v13M6 10l6 6 6-6M4 15v5h16v-5"/></svg>Exportar JSON</button>
+  </div>
+ </section>
+ <div class="scroll">
+  <div id="board" role="group" aria-label="Teclado de 80 teclas. Punto para color fijo y número para el orden de la firma.">
+    <canvas aria-hidden="true"></canvas>
+  </div>
+ </div>
+ <div class="under">
+  <div class="row"><strong id="summary"></strong><span id="hint"></span></div>
+  <div class="row"><button id="undo" class="flat">↶ Deshacer</button><button id="pause">Pausar</button><button id="freeze">Fijar imagen</button></div>
+ </div>
+ <div class="panels">
+  <section class="panel">
+   <h2>Color fijo</h2>
+   <div class="row swatches"><label class="color"><input id="paint" type="color" value="#ff182e" aria-label="Color del pincel"><output for="paint" id="hex"></output></label><div class="row" id="palette"></div></div>
+   <div class="row"><button id="wasd">Pintar WASD</button><button id="clear">Soltar fijas</button></div>
+  </section>
+  <section class="panel signature">
+   <div class="row spread"><h2>Firma</h2><label class="row"><input id="sigEnabled" type="checkbox"> Activar firma</label></div>
+   <div class="row" id="order" aria-label="Colores en orden de animación"></div>
+   <div class="row">
+    <select id="sigMode" aria-label="Efecto de firma">
+      <option value="write">Escritura</option><option value="trail">Cometa</option><option value="ping">Ida y vuelta</option><option value="beat">Latido</option><option value="steady">Siempre fija</option>
+    </select>
+    <select id="sigPalette" aria-label="Paleta de la firma"><option value="custom" disabled>A medida</option><option value="gold">Oro</option><option value="ice">Hielo</option><option value="neon">Neón</option><option value="fire">Fuego</option></select>
+   </div>
+   <label class="slider">Ciclo <input id="sigSpeed" type="range" min="1" max="10" step="0.5"><output id="sigSeconds"></output></label>
+   <div class="row"><button id="editOrder" aria-pressed="false">Editar secuencia</button><button id="eito" class="flat">Usar EITO</button></div>
+  </section>
+  <section class="panel">
+   <div class="row spread"><h2>Efecto de fondo</h2><span id="rate">12 FPS</span></div>
+   <div class="row">
+    <select id="effect" aria-label="Efecto">
+     <option value="rainbow">Onda arcoíris</option><option value="rings">Ondas radiales</option><option value="spiral">Vórtice</option><option value="aurora">Aurora</option><option value="two">Onda bicolor</option><option value="pulse">Respiración</option><option value="solid">Color uniforme</option>
+    </select>
+    <select id="dir" aria-label="Dirección"><option value="right">Hacia la derecha</option><option value="left">Hacia la izquierda</option></select>
+    <input id="first" type="color" aria-label="Primer color del fondo"><input id="second" type="color" aria-label="Segundo color del fondo">
+   </div>
+   <label class="slider">Ciclo <input id="period" type="range" min="2" max="20"><output id="seconds"></output></label>
+   <label class="slider">Brillo del fondo <input id="bgLevel" type="range" min="0" max="100"><output id="bgPct"></output></label>
+   <label class="slider">Brillo general <input id="level" type="range" min="0" max="100"><output id="pct"></output></label>
+  </section>
+ </div>
+ <div class="under"><span role="status" id="msg">Los perfiles se guardan en este navegador. Exporta un JSON para conservar una copia.</span><button class="flat" id="reset">Volver al diseño inicial</button></div>
+ <details id="hardware">
+  <summary>Teclado USB <span>· Solo imagen fija</span></summary>
+  <p>Cierra GearHub y otros programas RGB. Pulsa <b>Consultar R82 HE</b> y selecciona tu teclado. Solo <b>Aplicar imagen fija</b> o <b>Restaurar iluminación</b> cambian sus luces, previa confirmación.</p>
+  <div class="row"><button id="inspect">Consultar R82 HE</button><button id="readOne" disabled>Leer patrón 1</button><button id="apply" disabled>Aplicar imagen fija…</button><button id="restore" disabled>Restaurar iluminación…</button><button class="flat" id="recover">Abrir respaldo…</button><input type="file" id="backupFile" accept=".json,application/json" hidden></div>
+  <p id="usb" role="status">Sin conexión. Para preparar un patrón estático, pulsa «Fijar imagen» y guarda el perfil.</p>
+  <small>Prueba experimental. Aplicar guarda una imagen en el patrón 5 vacío y activa ese modo. Cerrar la pestaña no lo revierte. Conserva el respaldo y usa Restaurar iluminación en el mismo teclado.</small>
+ </details>
+</main>
+<dialog id="naming"><form method="dialog"><h2>Guardar en este navegador</h2><label>Nombre del perfil <input type="text" maxlength="40" required id="name"></label><p id="error"></p><div class="row"><button type="button" id="cancel">Cancelar</button><button class="primary">Guardar</button></div></form></dialog>
+<script src="mapa.js"></script>
+<script src="motor.js"></script>
+<script src="perfiles.js"></script>
+<script src="editor.js"></script>
+<script src="usb.js"></script>
+</html>

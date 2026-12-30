@@ -1,0 +1,19 @@
+name: Quiero que funcione con mi teclado
+description: Pide otro modelo. Request another keyboard.
+labels: [otro teclado]
+body:
+  - type: input
+    id: modelo
+    attributes:
+      label: Marca y modelo
+      placeholder: Attack Shark X68 HE
+    validations: {required: true}
+  - type: input
+    id: programa
+    attributes:
+      label: ¿Con qué página o programa se configura?
+      placeholder: https://qmk.top
+  - type: textarea
+    id: extra
+    attributes:
+      label: ¿Qué es lo que más te gustaría cambiarle?
