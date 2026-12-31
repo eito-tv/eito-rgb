@@ -57,7 +57,7 @@ function showKeyboard(){
   show('restore',Boolean(kb.respaldo)&&!on);$('restore').disabled=!free||!kb.puedeRestaurar;
   if(inKeys())show('restore',false);
   show('restoreKeys',inKeys()&&Boolean(keysBackup()));$('restoreKeys').disabled=!free;
-  show('similar',tab==='disenos'&&animated());
+  show('similar',tab==='disenos'&&(animated()||!dirty()&&Boolean(moves[selected])));
   show('stop',kb.vivo!=='off');$('stop').disabled=!free;$('stop').textContent=kb.vivo==='left'?'Recuperar la luz':'Detener';
   if(tab==='perfiles'||tab==='macros'){
     const here=tab==='perfiles'&&profileNow()===kb.perfil,n=pending();
@@ -155,7 +155,11 @@ document.addEventListener('designchange',()=>{if(tab==='disenos')showKeyboard()}
 $('restoreKeys').onclick=e=>{if(e.isTrusted)(tab==='macros'?restoreMacros:restoreKeys)()};
 // Lo que más se parece al diseño y sí se mueve en el teclado: con fondo arcoíris, el efecto propio; con otros, sus colores en Movimiento.
 $('similar').onclick=()=>{
-  const {effect,direction}=design;
+  const {effect,direction}=design,own=dirty()?null:moves[selected];
+  if(own){
+    Object.assign(prefs.movimiento,{estilo:own[0],arcoiris:false,colores:own[1],wasd:Boolean(own[2])});
+    motionLooks=new Map();openTab('movimiento');say('Es lo que más se parece a tu diseño y sí se mueve. Pulsa Poner en el teclado.');return;
+  }
   if(['rainbow','rings','spiral'].includes(effect)){
     const fx=prefs.efecto;
     fx.id={rings:11,spiral:15}[effect]??4;fx.opcion=direction==='left'?1:0;fx.arcoiris=true;

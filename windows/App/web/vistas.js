@@ -15,8 +15,8 @@ const percent=v=>Math.round(v*100)+' %';
 const prefs={
   tab:'disenos',animar:null,
   efecto:{id:4,velocidad:2,brillo:4,opcion:0,arcoiris:true,color:'#ffcb47'},
-  movimiento:{estilo:'mezcla',arcoiris:false,colores:['#ff182e','#ffcb47'],velocidad:5,brillo:4},
-  musica:{estilo:'barras',arcoiris:true,color:'#ffcb47',sensibilidad:0,brillo:4},
+  movimiento:{estilo:'mezcla',arcoiris:false,colores:['#ff182e','#ffcb47'],velocidad:5,brillo:4,wasd:false},
+  musica:{estilo:'barras',arcoiris:true,color:'#ffcb47',sensibilidad:0,brillo:4,wasd:false},
   pantalla:{estilo:'destaca',pantalla:'',viveza:.5,suavidad:.35,brillo:1},
   // Los nombres que pusiste, y qué macros tenían algo la última vez que se leyeron.
   macros:Array(8).fill(''),llenas:Array(8).fill(false),perfiles:Array(4).fill(''),
@@ -31,9 +31,9 @@ function readPrefs(text){
   take(prefs,saved,{tab:v=>v in views||v==='disenos',animar:flag,macros:names(8),perfiles:names(4),llenas:v=>Array.isArray(v)&&v.length===8&&v.every(flag),programa:v=>Number.isInteger(v)&&v>=0&&v<12});
   take(prefs.efecto,saved?.efecto,{id:v=>Boolean(effectOf(v)),velocidad:step,brillo:step,opcion:v=>Number.isInteger(v)&&inRange(v,0,3),arcoiris:flag,color});
   take(prefs.movimiento,saved?.movimiento,{estilo:v=>Boolean(motionOf(v)),arcoiris:flag,colores:v=>Array.isArray(v)&&inRange(v.length,1,4)&&v.every(color),
-    velocidad:v=>Number.isInteger(v)&&inRange(v,1,10),brillo:v=>step(v)&&v>0});
+    wasd:flag,velocidad:v=>Number.isInteger(v)&&inRange(v,1,10),brillo:v=>step(v)&&v>0});
   take(prefs.musica,saved?.musica,{estilo:v=>musicStyles.some(s=>s.id===v),arcoiris:flag,color,
-    sensibilidad:v=>Number.isInteger(v)&&inRange(v,-4,4),brillo:v=>step(v)&&v>0});
+    wasd:flag,sensibilidad:v=>Number.isInteger(v)&&inRange(v,-4,4),brillo:v=>step(v)&&v>0});
   take(prefs.pantalla,saved?.pantalla,{estilo:v=>screenStyles.some(s=>s.id===v),pantalla:v=>typeof v==='string'&&v.length<64,viveza:unit,suavidad:unit,brillo:level});
 }
 let savingPrefs=null;
@@ -50,7 +50,15 @@ const musicStyles=[
   {id:'montana',name:'Montaña',text:'Los graves suben en el centro y los agudos, en las puntas.'},
   {id:'eco',name:'Eco',text:'Cada golpe sale del centro y viaja hacia los lados.'},
   {id:'medidor',name:'Medidor',text:'Se llena de izquierda a derecha, según lo fuerte que suena.'},
-  {id:'colores',name:'Color por golpe',text:'Todo el teclado cambia de color con cada golpe.'}
+  {id:'valle',name:'Valle',text:'Los graves suben en las puntas y los agudos, en el centro.'},
+  {id:'picos',name:'Picos',text:'Barras que suben de golpe y bajan despacio.'},
+  {id:'apagon',name:'Apagón',text:'Todo encendido. El sonido lo va apagando desde arriba.'},
+  {id:'chispas',name:'Chispas',text:'Cada golpe lanza unas columnas al azar.'},
+  {id:'oleada',name:'Oleada',text:'Una ola cruza el teclado y crece con el volumen.'},
+  {id:'fiesta',name:'Fiesta',text:'Cambia de dibujo cada ocho golpes.'},
+  {id:'rombo',name:'Rombo',text:'Un rombo crece desde el centro con el volumen.'},
+  {id:'colores',name:'Color por golpe',text:'Todo el teclado cambia de color con cada golpe.'},
+  {id:'tono',name:'Color por tono',text:'Todo el teclado toma un color: rojo con los graves, violeta con los agudos.'}
 ];
 const screenStyles=[
   {id:'destaca',name:'Color que destaca',text:'Todo el teclado toma el color más vivo de la pantalla.'},
@@ -60,15 +68,21 @@ const blend=(colors,at)=>{
   const place=Math.min(Math.max(at,0),1)*(colors.length-1),i=Math.min(Math.floor(place),colors.length-2),a=rgb(colors[i]),b=rgb(colors[i+1]);
   return hex(a.map((v,n)=>v+(b[n]-v)*(place-i)));
 };
+// Con WASD siempre encendidas también se quedan las que hay debajo o a su izquierda: el teclado dibuja columnas y filas enteras.
+const musicWasd=style=>!['espejo','golpe','rombo','colores','tono'].includes(style);
+const wasdKeys=Array.from('WASD',l=>items.find(k=>k.code==='Key'+l));
+const wasdLit=(k,columns)=>wasdKeys.some(w=>columns?w.col===k.col&&k.row>=w.row:w.row===k.row&&k.col<=w.col);
 // Ejemplo quieto para las miniaturas y la pausa, con el mismo dibujo que hace el teclado (LivePicture.cs).
 function musicSample(style){
   const {arcoiris,color:own,brillo}=prefs.musica,base=arcoiris?null:rgb(toLight(own)).map(v=>v/255),out=new Uint8Array(240);
-  const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5],medidor:[10,10,10,10,10,10]}[style];
-  const columns={barras:heights,montana:[1,1,2,3,3,5,5,6,6,5,5,3,3,2,1,1],eco:[1,3,2,1,4,5,3,6,6,3,5,4,1,2,3,1]}[style];
+  const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5],rombo:[2,4,6,6,4,2],medidor:[10,10,10,10,10,10]}[style];
+  const columns={barras:heights,montana:[1,1,2,3,3,5,5,6,6,5,5,3,3,2,1,1],eco:[1,3,2,1,4,5,3,6,6,3,5,4,1,2,3,1],valle:[6,6,5,5,3,3,2,1,1,2,3,3,5,5,6,6],picos:[6,6,5,5,5,4,4,4,3,3,3,2,2,2,1,1],
+    apagon:[1,2,1,3,2,4,3,2,4,5,3,4,5,4,6,5],chispas:[0,6,0,2,5,0,0,4,0,6,1,0,3,0,5,0],oleada:[1,2,4,5,6,5,4,2,1,2,4,5,6,5,4,2],fiesta:[6,3,5,2,4,6,1,5,3,6,2,4,5,1,6,3]}[style];
+  const one=['colores','tono'].includes(style);
   items.forEach((k,i)=>{
-    const side=columns||['filas','medidor','colores'].includes(style)?k.col:Math.max(7-k.col,k.col-8);
-    if(style!=='colores'&&(columns?columns[k.col]<6-k.row:side>=lengths[k.row]))return;
-    (base??(style==='colores'?[1,.3,0]:wheel(-21*side))).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
+    const side=columns||one||['filas','medidor'].includes(style)?k.col:Math.max(7-k.col,k.col-8);
+    if(!one&&!(prefs.musica.wasd&&musicWasd(style)&&wasdLit(k,Boolean(columns)))&&(columns?columns[k.col]<6-k.row:side>=lengths[k.row]))return;
+    (base??(one?style==='tono'?[.4,0,1]:[1,.3,0]:wheel(-21*side))).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
   });
   return out;
 }
@@ -79,21 +93,31 @@ const effectSettings=effect=>({brillo:4,opcion:0,velocidad:2,color:effect.color!
 const slotName=n=>'Foto '+(n+1);
 const pictures=()=>kb.imagenes?.map(decode);
 
+// Los efectos del teclado son 18 y no se pueden añadir más: estas son mezclas de efecto, color y velocidad ya elegidas.
+const combos=[
+  ['Lluvia verde','Gotas verdes que caen rápido.',17,3,'#2bff3a'],['Lava','Naranja que entra y gira en el centro.',9,2,'#ff5a00'],
+  ['Cielo estrellado','Estrellas azules que aparecen y se van.',6,1,'#6f8cff'],['Meteoros rojos','Una luz roja cruza las filas a toda velocidad.',18,4,'#ff182e'],
+  ['Cascada','El arcoíris baja por el teclado.',4,3,null,2],['Arcade','La serpiente en espiral, con todos los colores.',7,4,null,1],
+  ['Mosaico tranquilo','Cada tecla cambia de color, sin prisa.',16,0,null],['Túnel','Los colores entran hacia el centro.',11,3,null,1],
+  ['Golpe de hielo','Cada tecla lanza un anillo celeste.',5,2,'#00d5ff'],['Rayo blanco','Cada tecla dispara un rayo por su fila.',14,4,'#ffffff'],['Rastro rosa','Las teclas que pulsas se quedan rosas un momento.',8,1,'#ff5bc4']
+].map(([name,text,id,velocidad,own,opcion=0],n)=>({id:'c'+n,name,text,set:{id,velocidad,brillo:4,opcion,arcoiris:!own,...(own&&{color:own})}}));
+const comboNow=()=>combos.find(c=>Object.entries(c.set).every(([k,v])=>prefs.efecto[k]===v));
 // Cada pestaña dice qué hay en la lista, qué se explica y qué se envía si se pone en vivo.
 const views={
   efectos:{
     list:'Efectos',pick:'Elige uno',
-    items:()=>[['Con movimiento',e=>!e.reactive&&e.id!==1],['Al pulsar una tecla',e=>e.reactive],['Sin movimiento',e=>e.id===1]].map(([group,test])=>
-      [group,effects.filter(test).map(e=>({id:e.id,name:e.name,leds:()=>ledsFrom(effectStill(e,effectSettings(e)))}))]),
-    current:()=>prefs.efecto.id,choose:id=>{prefs.efecto.id=id;prefs.efecto.opcion=0},
-    text:()=>effectOf(prefs.efecto.id).text
+    items:()=>[['Combinaciones listas',combos.map(c=>({id:c.id,name:c.name,leds:()=>ledsFrom(effectStill(effectOf(c.set.id),{...c.set,color:c.set.arcoiris?null:c.set.color}))}))],...[['Con movimiento',e=>!e.reactive&&e.id!==1],['Al pulsar una tecla',e=>e.reactive],['Sin movimiento',e=>e.id===1]].map(([group,test])=>
+      [group,effects.filter(test).map(e=>({id:e.id,name:e.name,leds:()=>ledsFrom(effectStill(e,effectSettings(e)))}))])],
+    current:()=>comboNow()?.id??prefs.efecto.id,
+    choose:id=>{const c=combos.find(c=>c.id===id);if(c)Object.assign(prefs.efecto,c.set);else{prefs.efecto.id=id;prefs.efecto.opcion=0}},
+    text:()=>comboNow()?.text??effectOf(prefs.efecto.id).text
   },
   musica:{
     list:'Música',pick:'Elige un estilo',items:()=>[['',musicStyles.map(s=>({...s,leds:()=>ledsFrom(musicSample(s.id))}))]],
     current:()=>prefs.musica.estilo,choose:id=>{prefs.musica.estilo=id},
     text:()=>musicStyles.find(s=>s.id===prefs.musica.estilo).text,
     content:()=>({tipo:'musica',estilo:prefs.musica.estilo,color:prefs.musica.arcoiris?null:toLight(prefs.musica.color),
-      sensibilidad:2**(prefs.musica.sensibilidad/2),brillo:prefs.musica.brillo})
+      sensibilidad:2**(prefs.musica.sensibilidad/2),brillo:prefs.musica.brillo,wasd:prefs.musica.wasd})
   },
   pantalla:{
     list:'Pantalla',pick:'Elige un estilo',items:()=>[['',screenStyles.map(s=>({...s,leds:()=>ledsFrom(screenSample(s.id))}))]],
@@ -216,6 +240,7 @@ function showControls(){
     $('muColor').value=mu.color;$('muSingle').style.setProperty('--chip',mu.color);
     for(const dot of $('muDots').children)dot.setAttribute('aria-pressed',!mu.arcoiris&&dot.title===mu.color);
     $('muGain').value=mu.sensibilidad;$('muGainText').textContent=mu.sensibilidad?(mu.sensibilidad>0?'+':'−')+Math.abs(mu.sensibilidad):'Normal';
+    show('muWasdRow',musicWasd(mu.estilo));$('muWasd').checked=mu.wasd;
     $('muLevel').value=mu.brillo;$('muLevelText').textContent=mu.brillo*25+' %';
   }else if(tab==='pantalla'){
     $('scVivid').value=sc.viveza*100;$('scVividText').textContent=percent(sc.viveza);
@@ -308,6 +333,7 @@ bind('fxOption',i=>{prefs.efecto.opcion=Number(i.value)});
 bind('fxSpeed',i=>{prefs.efecto.velocidad=Number(i.value)});
 bind('fxLevel',i=>{prefs.efecto.brillo=Number(i.value)});
 bind('muGain',i=>{prefs.musica.sensibilidad=Number(i.value)});
+$('muWasd').onchange=()=>{prefs.musica.wasd=$('muWasd').checked;renderList();changed()};
 bind('muLevel',i=>{prefs.musica.brillo=Number(i.value)});
 bind('scScreen',i=>{prefs.pantalla.pantalla=i.value});
 bind('scVivid',i=>{prefs.pantalla.viveza=i.value/100});bind('scSmooth',i=>{prefs.pantalla.suavidad=i.value/100});bind('scLevel',i=>{prefs.pantalla.brillo=i.value/100});

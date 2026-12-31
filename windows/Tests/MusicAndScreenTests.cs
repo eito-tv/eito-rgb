@@ -129,6 +129,13 @@ public sealed class MusicAndScreenTests
     [InlineData(MusicStyle.Mountain, 0, 6)]
     [InlineData(MusicStyle.Echo, 0, 6)]
     [InlineData(MusicStyle.Meter, 2, 12)]
+    [InlineData(MusicStyle.Valley, 0, 6)]
+    [InlineData(MusicStyle.Peaks, 0, 6)]
+    [InlineData(MusicStyle.Carve, 0, 6)]
+    [InlineData(MusicStyle.Sparks, 0, 6)]
+    [InlineData(MusicStyle.Swell, 0, 6)]
+    [InlineData(MusicStyle.Party, 0, 6)]
+    [InlineData(MusicStyle.Gem, 1, 8)]
     public void Every_style_moves_with_the_music(MusicStyle style, int layout, int longest)
     {
         using var source = new MusicSource(Options(style), () => new Sound((from, length) => Rhythm(from, length, .5)));
@@ -137,11 +144,11 @@ public sealed class MusicAndScreenTests
         Draw(source, 0, 4, bands =>
         {
             var rows = RowLengths(bands);
-            sizes.Add(layout == 0 ? (style == MusicStyle.Bars ? bands[..3] : bands[7..9]).Max() : rows[5]); // El bombo. La nota de fondo no se mueve.
+            sizes.Add(layout == 0 ? (style switch { MusicStyle.Bars or MusicStyle.Peaks or MusicStyle.Carve or MusicStyle.Party or MusicStyle.Valley => bands[..3], MusicStyle.Sparks or MusicStyle.Swell => bands, _ => bands[7..9] }).Max() : rows[style == MusicStyle.Gem ? 2 : 5]); // El bombo. La nota de fondo no se mueve.
             if (style == MusicStyle.Beat) Assert.Single(rows.Distinct()); // Todas las filas se abren a la vez.
         });
         Assert.Equal(longest, sizes.Skip(30).Max());
-        Assert.True(sizes.Skip(30).Min() <= longest / 3, string.Join(' ', sizes));
+        Assert.True(sizes.Skip(30).Min() <= (style == MusicStyle.Peaks ? 4 : longest / 3), string.Join(' ', sizes));
         Assert.Null(source.Problem);
         Assert.False(source.Quiet);
     }
@@ -163,6 +170,24 @@ public sealed class MusicAndScreenTests
             });
             Assert.InRange(hues.Count, least, most + 1);
         }
+    }
+
+    [Fact]
+    public void The_tone_chooses_the_color()
+    {
+        var low = Draw(new MusicSource(Options(MusicStyle.Tone), () => new Sound((from, length) => Tone(60, from, length))), 0, 3);
+        var high = Draw(new MusicSource(Options(MusicStyle.Tone), () => new Sound((from, length) => Tone(9000, from, length))), 0, 3);
+        Assert.True(low[0] > 60 && low[2] < 20, string.Join(' ', low));
+        Assert.True(high[2] > 40 && high[1] < 20, string.Join(' ', high));
+    }
+
+    [Fact]
+    public void Wasd_stays_lit_only_while_something_plays()
+    {
+        using var source = new MusicSource(Options() with { Wasd = true }, () => new Sound((from, length) => from < 2 ? Tone(9000, from, length) : new float[(int)(length * Rate)]));
+        var lit = Draw(source, 0, 1.5);
+        Assert.True(lit.Count(h => h >= 3) >= 3, string.Join(' ', lit));
+        Assert.All(Draw(source, 1.5, 6), h => Assert.Equal(0, h));
     }
 
     [Fact]
@@ -242,7 +267,7 @@ public sealed class MusicAndScreenTests
     [Fact]
     public void Wrong_options_are_rejected()
     {
-        foreach (var bad in new[] { Options((MusicStyle)9), Options() with { Brightness = 0 }, Options() with { Brightness = 5 }, Options() with { Sensitivity = 0 },
+        foreach (var bad in new[] { Options((MusicStyle)99), Options() with { Brightness = 0 }, Options() with { Brightness = 5 }, Options() with { Sensitivity = 0 },
                      Options() with { Sensitivity = double.NaN }, Options() with { Color = [] }, Options() with { Color = [1, 2] } })
             Assert.Throws<ArgumentException>(() => new MusicSource(bad));
         foreach (var bad in new[] { Screen((ScreenStyle)5), Screen() with { Vividness = -1 }, Screen() with { Smoothness = 2 }, Screen() with { Brightness = double.NaN } })

@@ -415,10 +415,12 @@ sealed class Bridge
         {
             "barras" => MusicStyle.Bars, "espejo" => MusicStyle.Mirror, "filas" => MusicStyle.Rows, "golpe" => MusicStyle.Beat,
             "montana" => MusicStyle.Mountain, "eco" => MusicStyle.Echo, "medidor" => MusicStyle.Meter, "colores" => MusicStyle.Colors,
+            "valle" => MusicStyle.Valley, "picos" => MusicStyle.Peaks, "apagon" => MusicStyle.Carve, "chispas" => MusicStyle.Sparks,
+            "oleada" => MusicStyle.Swell, "fiesta" => MusicStyle.Party, "rombo" => MusicStyle.Gem, "tono" => MusicStyle.Tone,
             _ => throw new FormatException(),
         },
         data.GetProperty("color") is { ValueKind: not JsonValueKind.Null } color ? Bytes(Rgb(color)) : null,
-        data.GetProperty("sensibilidad").GetDouble(), data.GetProperty("brillo").GetInt32());
+        data.GetProperty("sensibilidad").GetDouble(), data.GetProperty("brillo").GetInt32(), data.GetProperty("wasd").GetBoolean());
 
     static ScreenOptions Screen(JsonElement data) => new(
         data.GetProperty("estilo").GetString() switch { "destaca" => ScreenStyle.Standout, "promedio" => ScreenStyle.Average, _ => throw new FormatException() },
@@ -427,16 +429,17 @@ sealed class Bridge
 
     static readonly string[] MotionNames =
     [
-        "mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "amanecer", "colores",
-        "ola", "llamas", "escaner", "gotas", "marea", "domino", "colinas", "hueco", "saltos", "onda",
-        "cortina", "rombo", "reloj", "tambor", "explosion", "carrera", "escalera", "combo",
+        "mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "amanecer", "aurora", "disco", "energia", "colores",
+        "ola", "llamas", "escaner", "gotas", "marea", "domino", "colinas", "fuente", "pulso", "horda", "ciudad", "bloques",
+        "hueco", "saltos", "onda", "estela", "huella", "gemelos",
+        "cortina", "rombo", "reloj", "tambor", "ojo", "ascensor", "explosion", "carrera", "escalera", "carga", "cremallera", "combo", "municion",
     ];
 
     static MotionOptions Motion(JsonElement data) => new(
         Array.IndexOf(MotionNames, data.GetProperty("estilo").GetString()) is >= 0 and var style ? (MotionStyle)style : throw new FormatException(),
         data.GetProperty("colores") is { ValueKind: not JsonValueKind.Null } colors
             ? [.. colors.EnumerateArray().Take(MotionSource.MostColors + 1).Select(c => Bytes(Rgb(c))).Select(c => new Vector3(c[0], c[1], c[2]) / 255)] : null,
-        data.GetProperty("velocidad").GetInt32(), data.GetProperty("brillo").GetInt32());
+        data.GetProperty("velocidad").GetInt32(), data.GetProperty("brillo").GetInt32(), data.GetProperty("wasd").GetBoolean());
 
     /// <summary>Un movimiento en quieto: cómo se ve el teclado en un momento y, si todo cambia a la vez, los colores por los que pasa.</summary>
     static object Sample(MotionOptions options)
@@ -451,7 +454,7 @@ sealed class Bridge
         }
         return new
         {
-            id = MotionNames[(int)options.Style], colores = Paint(options.Style switch { MotionStyle.Diamond => .7, MotionStyle.Domino => 3.1, MotionStyle.Drum => .22, MotionStyle.Tide => 2.4, MotionStyle.Stairs => 1.5, _ => 1 }),
+            id = MotionNames[(int)options.Style], colores = Paint(options.Style switch { MotionStyle.Diamond => .7, MotionStyle.Domino => 3.1, MotionStyle.Drum => .22, MotionStyle.Tide => 2.4, MotionStyle.Stairs => 1.5, MotionStyle.Horde => 2.9, MotionStyle.Blocks => 2.6, MotionStyle.Loader => 2.6, MotionStyle.Pulse => 1.5, MotionStyle.Zipper => .6, MotionStyle.Lift => .7, _ => 1 }),
             tira = MotionSource.IsFigure(options.Style) ? null
                 : Enumerable.Range(0, Steps).SelectMany(n => Paint(MotionSource.Cycle(options) * n / Steps)[..3]).ToArray(),
         };

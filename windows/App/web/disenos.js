@@ -9,6 +9,19 @@ const starter=(more,{colors='gold',wasd='#ff182e',fixed={}}={})=>{
   d.fixed={...Object.fromEntries(Array.from('WASD',l=>['Key'+l,wasd])),...fixed};
   return d;
 };
+// Pintados tecla por tecla: at(k) dice en qué punto de los colores va cada una, de 0 a 1.
+const painted=(stops,at,own={})=>{
+  const d={...defaults(),background:100};
+  d.signature.enabled=false;
+  d.fixed=Object.fromEntries(items.map(k=>{
+    const place=Math.min(1,Math.max(0,at(k)))*(stops.length-1),i=Math.min(Math.floor(place),stops.length-2),[a,b]=[rgb(stops[i]),rgb(stops[i+1])];
+    return [k.code,hex(a.map((v,n)=>v+(b[n]-v)*(place-i)))];
+  }));
+  for(const [group,value] of Object.entries(own))for(const code of paintGroups[group]??[group])d.fixed[code]=value;
+  return d;
+};
+const paintGroups={wasd:['KeyW','KeyA','KeyS','KeyD'],flechas:['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']};
+const speck=(k,n)=>{const v=Math.sin(k.slot*127.1+n)*43758.5453;return v-Math.floor(v)};
 const presets=new Map([
   [':fijo',['EITO fijo',()=>stillOf(starter({}))]],
   [':animado',['EITO animado',()=>starter({})]],
@@ -16,8 +29,28 @@ const presets=new Map([
   [':infectados',['Infectados',()=>starter({effect:'aurora',first:'#2bff3a',second:'#0c9a35',background:70})]],
   [':fuego',['Fuego',()=>starter({effect:'two',first:'#ff2a00',second:'#ffb000',background:70},{colors:'fire',wasd:'#ffffff'})]],
   [':hielo',['Hielo',()=>starter({effect:'two',first:'#0066ff',second:'#00e5ff',background:60},{colors:'ice',wasd:'#ff3bd4'})]],
-  [':neon',['Neón',()=>starter({effect:'two',first:'#8a2bff',second:'#ff00b8',background:65},{colors:'neon',wasd:'#ffe100'})]]
+  [':neon',['Neón',()=>starter({effect:'two',first:'#8a2bff',second:'#ff00b8',background:65},{colors:'neon',wasd:'#ffe100'})]],
+  [':aurora',['Aurora',()=>starter({effect:'aurora',first:'#00ff9d',second:'#2a3bff',background:75,periodSeconds:10},{colors:'ice'})]],
+  [':anochecer',['Anochecer',()=>painted(['#1420ff','#3a2bff','#8a2bff','#ff3b8a','#ff7a3a'],k=>k.row/5+(speck(k,1)-.5)*.08,{wasd:'#ff182e',Escape:'#ffffff',F4:'#ffffff',F9:'#ffffff',Digit6:'#ffffff',BracketLeft:'#ffffff'})]],
+  [':atardecer',['Atardecer',()=>painted(['#5a2bff','#c02bff','#ff2e7e','#ff6a1f','#ffcb47'],k=>k.row/5,{wasd:'#ffffff'})]],
+  [':lava',['Lava',()=>painted(['#8a0a00','#ff2200','#ff7a00','#ffd23a'],k=>.15+k.row*.09+speck(k,3)*.42,{wasd:'#ffffff'})]],
+  [':toxina',['Toxina',()=>painted(['#0a6e22','#12b83a','#2bff3a','#b6ff2e'],k=>speck(k,5),{wasd:'#ff182e'})]],
+  [':oceano',['Océano',()=>starter({effect:'aurora',first:'#0036ff',second:'#00ffd0',background:75,periodSeconds:12},{colors:'ice',wasd:'#ff7a18'})]],
+  [':galaxia',['Galaxia',()=>painted(['#2a12b8','#6a1fff','#c02bff','#ff5bc4'],k=>.5+.5*Math.sin(k.pos*7+k.row*.7),{wasd:'#00e5ff',F2:'#ffffff',F7:'#ffffff',Digit5:'#ffffff',Minus:'#ffffff',KeyO:'#ffffff',KeyJ:'#ffffff',KeyB:'#ffffff',Period:'#ffffff',Tab:'#ffffff'})]],
+  [':ciberpunk',['Ciberpunk',()=>painted(['#00e5ff','#2a6bff','#c02bff','#ff00b8'],k=>k.pos,{wasd:'#ffe100',Space:'#ffe100',Escape:'#ffe100',flechas:'#ffe100'})]],
+  [':sakura',['Sakura',()=>painted(['#ff2e7e','#ff6fae','#ffb3d6','#ffffff'],k=>speck(k,8)*.95,{wasd:'#7a2bff'})]],
+  [':oro',['Oro y rojo',()=>starter({effect:'two',first:'#ff182e',second:'#ff9d2e',background:55})]],
+  [':noche',['Solo lo que usas',()=>painted(['#3c3c46','#3c3c46'],()=>0,{wasd:'#ff182e',KeyQ:'#ffcb47',KeyE:'#ffcb47',KeyR:'#ffcb47',KeyF:'#ffcb47',KeyG:'#ffcb47',Digit1:'#ff7a18',Digit2:'#ff7a18',Digit3:'#ff7a18',Digit4:'#ff7a18',Digit5:'#ff7a18',ShiftLeft:'#ffffff',ControlLeft:'#ffffff',Space:'#ffffff'})]],
+  [':prisma',['Prisma',()=>{const d={...defaults(),effect:'spiral',background:100};d.signature.enabled=false;d.fixed={};return d}]]
 ]);
+// Cómo se mueve cada diseño al pulsar Darle movimiento: estilo de Movimiento, colores y si WASD se queda siempre encendida.
+const moves={
+  ':infectados':['horda',['#2bff3a'],true],':fuego':['llamas',['#ff4a00'],true],':hielo':['marea',['#00b7ff'],true],':neon':['disco',['#ff00b8','#00e5ff','#8a2bff']],
+  ':competitivo':['escaner',['#3d5bff'],true],':aurora':['aurora',['#00ff9d','#00b7ff','#2a3bff']],':anochecer':['aurora',['#1b2bff','#7a2bff','#ff3b8a']],
+  ':atardecer':['mezcla',['#ffcb47','#ff6a1f','#ff2e7e','#8a2bff']],':lava':['brasas',['#ff2200','#ff7a00','#ffd23a']],':toxina':['aurora',['#0c9a35','#2bff3a','#b6ff2e']],
+  ':oceano':['ola',['#00c2ff'],true],':galaxia':['aurora',['#2a12ff','#8a2bff','#ff5bc4']],':ciberpunk':['disco',['#00e5ff','#ff00b8','#ffe100']],
+  ':sakura':['respirar',['#ff2e7e','#ff8ac0']],':oro':['latido',['#ff182e','#ff9d2e']],':noche':['huella',['#ff182e'],true]
+};
 const profiles=new Map(), historyEdits=[];
 let selected=':fijo',design=eitoStill(),savedJSON=JSON.stringify(design),toldDirty=false;
 const say=text=>$('msg').textContent=text;

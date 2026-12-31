@@ -8,35 +8,51 @@ const motionStyles=[
   {id:'brasas',name:'Brasas',text:'Tiembla como el fuego de una fogata.'},
   {id:'tormenta',name:'Tormenta',text:'Tu primer color, bajito, con relámpagos.'},
   {id:'amanecer',name:'Amanecer',text:'Empieza casi a oscuras y se va encendiendo, muy despacio.'},
-  {id:'hueco',name:'Apagar al pulsar',text:'Todo encendido y cambiando de color. Donde tecleas, la columna se apaga y vuelve a subir.',figure:true,typing:true},
+  {id:'aurora',name:'Aurora',text:'Tus colores van y vienen sin prisa, como luces en el cielo.'},
+  {id:'disco',name:'Disco',text:'Cada golpe trae otro color.'},
+  {id:'energia',name:'Energía',text:'Se carga poco a poco y suelta todo de golpe.'},
+  {id:'hueco',name:'Apagar al pulsar',text:'Todo encendido y cambiando de color. Se apaga la tecla que pulsas y las que tiene encima.',figure:true,typing:true},
+  {id:'huella',name:'Huella',text:'La luz sube justo hasta la tecla que pulsas y se queda un momento.',figure:true,typing:true},
   {id:'saltos',name:'Saltos',text:'Todo apagado. Donde tecleas, la luz salta y cae.',figure:true,typing:true},
   {id:'onda',name:'Onda al teclear',text:'Cada tecla lanza una onda hacia los dos lados.',figure:true,typing:true},
-  {id:'explosion',name:'Explosión',text:'La fila que pulsas se abre desde el centro.',figure:true,typing:true},
+  {id:'estela',name:'Onda oscura',text:'Todo encendido. Cada tecla lanza una sombra hacia los dos lados.',figure:true,typing:true},
+  {id:'gemelos',name:'Gemelos',text:'Donde tecleas salta la luz, y también en el lado contrario.',figure:true,typing:true},
+  {id:'explosion',name:'Explosión',text:'La fila que pulsas se abre desde el centro.',figure:true,middle:true,typing:true},
   {id:'combo',name:'Combo',text:'Cuanto más rápido tecleas, más se llena el teclado. Si paras, se vacía.',figure:true,typing:true},
+  {id:'municion',name:'Munición',text:'Cada tecla gasta un poco de luz. Si paras, se recarga.',figure:true,typing:true},
   {id:'colores',name:'Color por tecla',text:'Cada tecla que pulsas cambia el color de todo el teclado.',typing:true},
   {id:'ola',name:'Ola',text:'Una ola cruza el teclado de lado a lado.',figure:true},
   {id:'llamas',name:'Llamas',text:'Lenguas de fuego que suben y bajan.',figure:true},
   {id:'escaner',name:'Escáner',text:'Una luz va y viene por todo el teclado.',figure:true},
   {id:'gotas',name:'Gotas',text:'Columnas al azar saltan y caen poco a poco.',figure:true},
-  {id:'cortina',name:'Cortina',text:'Se abre desde el centro y se vuelve a cerrar.',figure:true},
-  {id:'rombo',name:'Rombo',text:'Un rombo crece desde el centro.',figure:true},
+  {id:'horda',name:'Horda',text:'La luz entra por los dos lados, se junta en el centro y cae.',figure:true},
+  {id:'fuente',name:'Fuente',text:'Un chorro en el centro que cae hacia los lados.',figure:true},
+  {id:'pulso',name:'Pulso',text:'La línea de un monitor del corazón.',figure:true},
+  {id:'ciudad',name:'Ciudad',text:'Edificios de luz que suben y bajan.',figure:true},
+  {id:'bloques',name:'Bloques',text:'Las columnas se llenan de una en una. Al completarse, vuelve a empezar.',figure:true},
+  {id:'ojo',name:'Ojo',text:'Se queda abierto y parpadea de vez en cuando.',figure:true,middle:true},
+  {id:'ascensor',name:'Ascensor',text:'Una franja de luz sube y baja por las filas.',figure:true,middle:true},
+  {id:'carga',name:'Barra de carga',text:'Las filas se llenan una por una, de abajo hacia arriba.',figure:true},
+  {id:'cremallera',name:'Cremallera',text:'Unas filas avanzan mientras las otras retroceden.',figure:true},
+  {id:'cortina',name:'Cortina',text:'Se abre desde el centro y se vuelve a cerrar.',figure:true,middle:true},
+  {id:'rombo',name:'Rombo',text:'Un rombo crece desde el centro.',figure:true,middle:true},
   {id:'carrera',name:'Carrera',text:'Cada fila corre a su propio ritmo.',figure:true},
   {id:'marea',name:'Marea',text:'El color sube como el mar y vuelve a bajar.',figure:true},
   {id:'domino',name:'Dominó',text:'Las columnas caen una tras otra y se levantan igual.',figure:true},
   {id:'colinas',name:'Colinas',text:'Dos montañas de luz se cruzan de lado a lado.',figure:true},
-  {id:'reloj',name:'Reloj de arena',text:'Se llena por arriba y por abajo, y se cierra en el centro.',figure:true},
-  {id:'tambor',name:'Tambor',text:'Dos golpes de luz desde el centro.',figure:true},
+  {id:'reloj',name:'Reloj de arena',text:'Se llena por arriba y por abajo, y se cierra en el centro.',figure:true,middle:true},
+  {id:'tambor',name:'Tambor',text:'Dos golpes de luz desde el centro.',figure:true,middle:true},
   {id:'escalera',name:'Escalera',text:'Las filas avanzan una detrás de otra.',figure:true}
 ];
 const mixes=[
   ['EITO',['#ff182e','#ffcb47']],['Fuego',['#ff2200','#ff7a18','#ffcb47']],['Hielo',['#00d5ff','#3d5bff','#dff6ff']],['Neón',['#ff3df2','#00e5ff','#7a4dff']],
-  ['Infectados',['#0c9a35','#b6ff2e','#ff182e']],['Atardecer',['#ff5a1f','#ff2e7e','#6a2bff']],['Mar',['#0047ff','#00c2c7','#47f694']]
+  ['Infectados',['#0c9a35','#b6ff2e','#ff182e']],['Verdes',['#0c9a35','#2bff3a','#b6ff2e']],['Aurora',['#00ffa3','#00b7ff','#7a4dff']],['Anochecer',['#1b2bff','#7a2bff','#ff3b8a']],['Atardecer',['#ff5a1f','#ff2e7e','#6a2bff']],['Mar',['#0047ff','#00c2c7','#47f694']]
 ];
 const motionOf=id=>motionStyles.find(s=>s.id===id),motionNow=()=>motionOf(prefs.movimiento.estilo);
 let motionLooks=new Map(),looksRun=0;
 const motionContent=()=>{
-  const {estilo,arcoiris,colores,velocidad,brillo}=prefs.movimiento;
-  return {tipo:'movimiento',estilo,colores:arcoiris?null:colores,velocidad,brillo};
+  const {estilo,arcoiris,colores,velocidad,brillo,wasd}=prefs.movimiento;
+  return {tipo:'movimiento',estilo,colores:arcoiris?null:colores,velocidad,brillo,wasd};
 };
 views.movimiento={
   list:'Movimiento',pick:'Elige uno',
@@ -80,6 +96,7 @@ function showMovement(){
     dot.setAttribute('aria-pressed',own&&(figure?dot.title===m.colores[0]:dot.dataset.mix===m.colores.join()));
   }
   show('moDesign',!figure);
+  show('moWasdRow',figure&&!motionNow().middle);$('moWasd').checked=m.wasd;
   $('moSpeed').value=m.velocidad;$('moSpeedText').textContent=m.velocidad+' de 10';
   $('moLevel').value=m.brillo;$('moLevelText').textContent=m.brillo*25+' %';
 }
@@ -113,3 +130,4 @@ $('moDesign').onclick=()=>{
 bind('moSpeed',i=>{prefs.movimiento.velocidad=Number(i.value)});
 bind('moLevel',i=>{prefs.movimiento.brillo=Number(i.value)});
 $('moLevel').onchange=loadLooks;
+$('moWasd').onchange=()=>{prefs.movimiento.wasd=$('moWasd').checked;changed();loadLooks()};

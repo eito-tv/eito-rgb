@@ -143,7 +143,7 @@
    <div class="row"><button class="quiet start" id="moDesign">Usar los de mi diseño</button></div>
   </section>
   <section>
-   <h3 data-why="moMove">Velocidad y brillo</h3>
+   <div class="row spread"><h3 data-why="moMove">Velocidad y brillo</h3><label class="switch" id="moWasdRow"><input id="moWasd" type="checkbox"> WASD siempre encendidas</label></div>
    <label class="slider wide"><span>Velocidad</span><input id="moSpeed" type="range" min="1" max="10"><output id="moSpeedText"></output></label>
    <label class="slider wide"><span>Brillo</span><input id="moLevel" type="range" min="1" max="4"><output id="moLevelText"></output></label>
    <p class="small">Funciona mientras la app esté abierta. Puedes minimizarla.</p>
@@ -161,7 +161,7 @@
    <div class="row dots" id="muDots"></div>
   </section>
   <section>
-   <h3 data-why="muGain">Fuerza</h3>
+   <div class="row spread"><h3 data-why="muGain">Fuerza</h3><label class="switch" id="muWasdRow"><input id="muWasd" type="checkbox"> WASD siempre encendidas</label></div>
    <label class="slider wide"><span>Sensibilidad</span><input id="muGain" type="range" min="-4" max="4"><output id="muGainText"></output></label>
    <label class="slider wide"><span>Brillo</span><input id="muLevel" type="range" min="1" max="4"><output id="muLevelText"></output></label>
    <p class="small">Sigue lo que suena en tu PC, no el micrófono. No graba nada.</p>

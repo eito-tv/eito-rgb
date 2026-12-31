@@ -104,6 +104,10 @@ public sealed class MotionTests
         Assert.All(Most(MotionStyle.Hills), h => Assert.InRange(h, 5, 6));
         Assert.All(Most(MotionStyle.Hourglass)[..12], h => Assert.Equal(4, h));
         Assert.All(Most(MotionStyle.Drum)[..12], h => Assert.InRange(h, 3, 4));
+        foreach (var style in new[] { MotionStyle.Horde, MotionStyle.Pulse, MotionStyle.Blocks, MotionStyle.City }) Assert.All(Most(style), h => Assert.InRange(h, 5, 6));
+        Assert.All(Most(MotionStyle.Fountain), h => Assert.InRange(h, 3, 6));
+        foreach (var style in new[] { MotionStyle.Loader, MotionStyle.Zipper }) Assert.All(Most(style)[..12], h => Assert.Equal(6, h));
+        Assert.All(Most(MotionStyle.Lift)[..12], h => Assert.Equal(4, h));
         Assert.All(Most(MotionStyle.Stairs)[..12], h => Assert.InRange(h, 5, 6));
     }
 
@@ -128,7 +132,8 @@ public sealed class MotionTests
         var column = Assert.Single(presses.Recent()).Column;
         now = 3; // Sigue pulsada: sigue apagada.
         var (off, up) = (Heights(hole, now), Heights(jump, now));
-        Assert.Equal(0, off[column]);
+        Assert.Equal(2, off[column]); // La A y las de encima se apagan; las dos de debajo, no.
+        Assert.Equal(15, off.Count(h => h == 6)); // Las columnas vecinas siguen igual.
         Assert.Equal(6, off[column + 4]);
         Assert.Equal(6, up[column]);
         Assert.Equal(0, up[column + 4]);
@@ -138,7 +143,7 @@ public sealed class MotionTests
 
         presses.Up(KeyA);
         now = 3.2;
-        Assert.InRange(Heights(hole, now)[column], 1, 5);
+        Assert.InRange(Heights(hole, now)[column], 3, 6);
         now = 4;
         Assert.Equal(6, Heights(hole, now)[column]);
         var before = Heights(combo, now)[0];
@@ -147,6 +152,49 @@ public sealed class MotionTests
         now += 10;
         Assert.Empty(presses.Recent()); // No queda nada de lo que se tecleó.
         Assert.Equal(11, presses.Total);
+    }
+
+    [Fact]
+    public void The_new_lights_that_follow_the_keys_answer_where_you_type()
+    {
+        var now = 0.0;
+        var presses = new KeyPresses(() => now);
+        MotionSource Follow(MotionStyle style) => new(Options(style), presses);
+        using var trace = Follow(MotionStyle.Trace);
+        using var twin = Follow(MotionStyle.Twin);
+        using var wake = Follow(MotionStyle.Wake);
+        using var ammo = Follow(MotionStyle.Ammo);
+        Assert.All(Heights(trace, now), h => Assert.Equal(0, h));
+        Assert.All(Heights(wake, now), h => Assert.Equal(6, h));
+        Assert.All(Heights(ammo, now)[..12], h => Assert.Equal(6, h));
+        presses.Down(9); // A
+        var column = presses.Recent()[0].Column;
+        var lit = Heights(trace, now);
+        Assert.Equal(3, lit[column]); // Justo hasta la A.
+        Assert.Equal(3, lit.Sum());
+        Assert.Equal((6, 6), (Heights(twin, now)[column], Heights(twin, now)[15 - column]));
+        Assert.True(Heights(wake, now)[column] < 2);
+        for (var n = 0; n < 10; n++) { presses.Tap(57); now += .08; }
+        Assert.True(Heights(ammo, now).Sum() < 50);
+        now += 5;
+        Assert.All(Heights(ammo, now)[..12], h => Assert.Equal(6, h));
+    }
+
+    /// <summary>Con la opción puesta, W, A, S y D están encendidas en todos los momentos de todas las figuras que lo admiten.</summary>
+    [Theory, MemberData(nameof(Styles))]
+    public void Wasd_never_goes_dark_if_you_ask(MotionStyle style)
+    {
+        using var source = new MotionSource(Options(style) with { Wasd = true }, example: true);
+        if (!MotionSource.IsFigure(style) || source.Mode[3] >> 4 == 1) return;
+        var keys = KeyMap.Keys.Select((k, n) => (k.Slot, n)).Where(k => k.Slot is 9 or 14 or 15 or 21).Select(k => k.n).ToArray();
+        var colors = new byte[KeyColors.Length];
+        for (var n = 0; n < 900; n++)
+        {
+            var report = source.Next(n * .02);
+            Assert.Equal(ReportKind.Live, Protocol.Classify(report));
+            LivePicture.Paint(source.Mode, report, n * .02, colors);
+            Assert.All(keys, k => Assert.NotEqual(0, colors[k * 3]));
+        }
     }
 
     [Fact]

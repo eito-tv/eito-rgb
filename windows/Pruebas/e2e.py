@@ -240,10 +240,11 @@ def efectos(app):
     assert t.inner_text("#viewTitle") == "Onda circular" and t.is_disabled("#apply") and t.inner_text("#apply") == "Ya está puesto"
     speed = lambda n: t.evaluate("n=>{$('fxSpeed').value=n;$('fxSpeed').oninput()}", n)
     level = lambda n: t.evaluate("n=>{$('fxLevel').value=n;$('fxLevel').oninput()}", n)
-    count = t.locator("#list button").count()
+    effect_rows = "#list button:not([data-id^=c])"      # Las combinaciones listas llevan una c.
+    count = t.locator(effect_rows).count()
     assert count == 18 and app.device()["Writes"] == 0
     for n in range(count):
-        t.locator("#list button").nth(n).click()
+        t.locator(effect_rows).nth(n).click()
         effect = t.evaluate("(e=>({id:e.id,options:e.options?.length??1,color:e.color!==false,speed:e.speed!==false}))(effectOf(prefs.efecto.id))")
         option, slow, bright = effect["options"] - 1, n % 5, 1 + n % 4
         if effect["options"] > 1:
@@ -261,9 +262,15 @@ def efectos(app):
         assert mode[4:] == (light("#00d5ff") if single else [250, 255, 250]) and (mode[1] == slow or not effect["speed"])
         assert t.is_disabled("#apply") and t.inner_text("#apply") == "Ya está puesto"
     assert app.device()["Writes"] == 18 and not any(app.picture())
+    # Una combinación lista pone efecto, color, velocidad y dirección de una vez.
+    t.click("#list [data-id=c0]"); assert t.inner_text("#viewTitle") == "Lluvia verde" and app.apply() == "Nieve"
+    assert app.mode() == [17, 1, 4, 7] + light("#2bff3a") and t.locator("#list [aria-current=true]").count() == 1
+    for n in range(11):
+        t.click(f"#list [data-id=c{n}]"); assert t.get_attribute(f"#list [data-id=c{n}]", "aria-current") == "true", n
+    t.click("#fxDots button:nth-child(1)"); assert t.get_attribute("#list [data-id='8']", "aria-current") == "true"
     # El blanco se envía como lo hace GearHub.
     t.click("#fxDots button:nth-child(9)"); app.apply()
-    assert app.mode()[3:] == [7, 250, 255, 250]
+    assert app.mode()[3:] == [7, 250, 255, 250], app.mode()
     time.sleep(.6)
     chosen = t.evaluate("JSON.stringify(prefs)")
     app.close()
@@ -380,7 +387,7 @@ def musica_y_pantalla(app):
     if not t.evaluate("playing"):
         t.click("#play")
     looks = set()
-    for style in range(1, 9):
+    for style in range(1, 17):
         t.click(f"#list button:nth-child({style})")
         for _ in range(12):
             looks.add(t.evaluate("frame.join()")); time.sleep(.1)
@@ -415,17 +422,18 @@ def musica_y_pantalla(app):
 
 
 def movimiento(app):
-    """Veintiséis movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
+    """Cuarenta y dos movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
     t = app.open()
-    app.tab("movimiento"); app.until("motionLooks.size===26&&document.querySelectorAll('#list canvas').length===26")
+    app.tab("movimiento"); app.until("motionLooks.size===42&&document.querySelectorAll('#list canvas').length===42")
     if not t.evaluate("playing"):
         t.click("#play")
     names = t.evaluate("motionStyles.map(s=>s.id)")
-    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 8
+    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 11
     for name in names:                                 # Todos se mueven en la ventana y nada llega al teclado.
         t.click(f"#list [data-id={name}]"); looks = set()
-        for _ in range(12):
-            looks.add(t.evaluate("frame.join()")); time.sleep(.08)
+        for _ in range(60):
+            looks.add(t.evaluate("frame.join()")); time.sleep(.06)
+            if len(looks) > 3: break
         assert len(looks) > 1, (name, len(looks))
         whole = t.evaluate("new Set(items.map((k,i)=>colorAt(frame,i))).size===1&&!motionNow().figure||motionNow().figure")
         assert whole, name
@@ -460,14 +468,19 @@ def movimiento(app):
     assert app.mode() == ORIGINAL and device["IgnoredLive"] == 0 and device["Live"] > 50 and app.files("Respaldos") == [], device
     assert device["Writes"] == 5, device["Writes"]     # Empezar, el color, la cortina, respirar y la vuelta.
 
-    # Las que siguen lo que se teclea: la columna de la tecla se apaga y vuelve. En la ventana y puesta en el teclado.
-    dark = "(c=>items.filter(k=>k.col===c).every(k=>colorAt(frame,items.indexOf(k))==='#000000'))(items.find(k=>k.code==='KeyG').col)"
+    # Las que siguen lo que se teclea: la tecla y las de encima se apagan y vuelven, y las de debajo no. En la ventana y puesta en el teclado.
+    dark = "(g=>items.filter(k=>k.col===g.col).every(k=>(colorAt(frame,items.indexOf(k))==='#000000')===(k.row<=g.row)))(items.find(k=>k.code==='KeyG'))"
     app.tab("movimiento"); t.click("#list [data-id=hueco]"); t.click("#moRainbow")
     for _ in range(2):
         time.sleep(1); app.until(f"!({dark})", 5)
         t.evaluate("items.find(k=>k.code==='KeyG').b.click()"); app.until(dark, 3); app.until(f"!({dark})", 5)
         if t.is_visible("#apply"): assert app.apply() == "En vivo: movimiento, apagar al pulsar"
-    t.click("#list [data-id=colores]"); time.sleep(1)
+    # WASD siempre encendidas: aunque todo lo demás se apague. Se recuerda y no se ofrece donde el teclado no puede.
+    wasd = "[...'WASD'].every(l=>colorAt(frame,items.findIndex(k=>k.code==='Key'+l))!=='#000000')"
+    t.click("#list [data-id=huella]"); t.click("#moWasd"); time.sleep(.6)
+    for _ in range(20): assert t.evaluate(wasd); time.sleep(.05)
+    t.click("#moWasd"); app.until(f"!({wasd})", 5)
+    t.click("#list [data-id=cortina]"); assert t.is_hidden("#moWasd"); t.click("#list [data-id=colores]"); assert t.is_hidden("#moWasd"); time.sleep(1)
     before = t.evaluate("colorAt(frame,0)"); t.evaluate("items.find(k=>k.code==='KeyG').b.click()"); app.until(f"colorAt(frame,0)!=='{before}'", 3)
     t.click("#stop"); app.settled(); assert app.mode() == ORIGINAL
 
@@ -475,6 +488,10 @@ def movimiento(app):
     app.tab("disenos"); t.click("#designs [data-id=':neon']"); app.until("selected===':neon'")
     if t.is_visible("#similar"):
         t.click("#similar"); assert t.evaluate("tab") == ("efectos" if t.evaluate("['rainbow','rings','spiral'].includes(design.effect)") else "movimiento")
+        app.tab("disenos")
+    for name in t.evaluate("Object.keys(moves)"):       # Cada diseño listo lleva a un movimiento que existe, con sus colores.
+        t.click(f"#designs [data-id='{name}']"); t.click("#similar")
+        assert t.evaluate("n=>tab==='movimiento'&&prefs.movimiento.estilo===moves[n][0]&&motionNow()&&prefs.movimiento.colores.join()===moves[n][1].join()&&(!moves[n][2]||!$('moWasdRow').hidden)", name), name
         app.tab("disenos")
     t.click("#designs [data-id=':fijo']"); app.until("selected===':fijo'"); app.tab("movimiento"); t.click("#list [data-id=mezcla]")
     t.click("#moDesign"); own = t.evaluate(seen)

@@ -95,6 +95,16 @@ public static class Protocol
     /// <summary>En los modos por filas, el largo de cada una es la suma de dos alturas seguidas.</summary>
     public static void SetRow(Span<byte> bands, int row, int length) => (bands[row * 2], bands[row * 2 + 1]) = ((byte)((length + 1) / 2), (byte)(length / 2));
 
+    static readonly (int Column, int Row)[] Wasd = [.. KeyMap.Keys.Where(k => k.Slot is 9 or 14 or 15 or 21).Select(k => ((int)(k.Center * BandCount), k.Row))];
+
+    /// <summary>Sube lo justo para que W, A, S y D queden encendidas. Desde el centro (opción 1) habría que llenar casi toda la fila: no se hace.</summary>
+    public static void KeepWasd(Span<byte> bands, int layout)
+    {
+        foreach (var (column, row) in Wasd)
+            if (layout == 0) bands[column] = Math.Max(bands[column], (byte)(KeyMap.Rows - row));
+            else if (layout == 2 && bands[row * 2] + bands[row * 2 + 1] <= column) SetRow(bands, row, column + 1);
+    }
+
     /// <summary>El color de todas las teclas. No se guarda.</summary>
     public static byte[] ScreenColor(byte red, byte green, byte blue) => Pack([SetScreenColor, red, green, blue, 0, 0, 0]);
 

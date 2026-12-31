@@ -18,12 +18,29 @@ public enum MusicStyle
     Meter,
     /// <summary>Todo el teclado cambia de color con cada golpe y brilla con el volumen.</summary>
     Colors,
+    /// <summary>Al revés que la montaña: los graves en las puntas y los agudos en el centro.</summary>
+    Valley,
+    /// <summary>Barras que suben de golpe y bajan despacio.</summary>
+    Peaks,
+    /// <summary>Todo encendido: el sonido apaga desde arriba.</summary>
+    Carve,
+    /// <summary>Cada golpe lanza unas columnas al azar.</summary>
+    Sparks,
+    /// <summary>Una ola que cruza el teclado y crece con el volumen.</summary>
+    Swell,
+    /// <summary>Cambia de dibujo cada ocho golpes.</summary>
+    Party,
+    /// <summary>Un rombo que crece desde el centro con el volumen.</summary>
+    Gem,
+    /// <summary>Todo el teclado toma un color según el tono: rojo en los graves, violeta en los agudos.</summary>
+    Tone,
 }
 
 /// <param name="Color">Cantidad de luz roja, verde y azul, o null para arcoíris.</param>
 /// <param name="Sensitivity">1 es lo normal.</param>
 /// <param name="Brightness">De 1 a 4, los niveles del teclado.</param>
-public sealed record MusicOptions(MusicStyle Style, byte[]? Color, double Sensitivity, int Brightness);
+/// <param name="Wasd">W, A, S y D no se apagan nunca. Solo en los estilos por columnas o que se llenan desde la izquierda.</param>
+public sealed record MusicOptions(MusicStyle Style, byte[]? Color, double Sensitivity, int Brightness, bool Wasd = false);
 
 /// <summary>
 /// El teclado sigue la música que suena en el PC con el modo de música del propio teclado: aquí se calculan
@@ -50,6 +67,8 @@ public sealed class MusicSource : ILiveSource
     MusicAnalyzer? _exampleAnalyzer;
     readonly double[] _past = new double[Protocol.BandCount / 2];
     double _last = -1, _retry, _heard, _moved, _glow, _turned = double.NegativeInfinity;
+    readonly double[] _held = new double[Protocol.BandCount];
+    double _tone;
     int _beats, _turn;
 
     /// <summary>Los colores por los que pasa el estilo que cambia con cada golpe, en cantidad de luz.</summary>
@@ -64,12 +83,14 @@ public sealed class MusicSource : ILiveSource
     public MusicOptions Options { get => _scene.Options; set => _scene = Check(value); }
     public byte[] Mode => _scene.Mode;
 
+    static bool OneColor(MusicStyle style) => style is MusicStyle.Colors or MusicStyle.Tone;
+    static int Layout(MusicStyle style) => style switch { MusicStyle.Rows or MusicStyle.Meter => 2, MusicStyle.Mirror or MusicStyle.Beat or MusicStyle.Gem => 1, _ => 0 };
+
     static Scene Check(MusicOptions options)
     {
         if (!Enum.IsDefined(options.Style) || options.Sensitivity is not (>= .25 and <= 4) || options.Brightness is < 1 or > 4)
             throw new ArgumentException("Opciones de música incorrectas.");
-        var layout = options.Style switch { MusicStyle.Bars or MusicStyle.Mountain or MusicStyle.Echo => 0, MusicStyle.Rows or MusicStyle.Meter => 2, _ => 1 };
-        return new(options, options.Style == MusicStyle.Colors ? Protocol.ScreenMode : Protocol.MusicMode(layout, options.Brightness, options.Color));
+        return new(options, OneColor(options.Style) ? Protocol.ScreenMode : Protocol.MusicMode(Layout(options.Style), options.Brightness, options.Color));
     }
 
     public string? Problem { get; private set; }
@@ -89,10 +110,16 @@ public sealed class MusicSource : ILiveSource
             _exampleAnalyzer.Update(elapsed);
             analyzer = _exampleAnalyzer;
         }
-        if (_scene.Options.Style == MusicStyle.Colors) return ColorOf(analyzer, _scene.Options, seconds, elapsed);
+        var options = _scene.Options;
+        if (OneColor(options.Style)) return ColorOf(analyzer, options, seconds, elapsed);
         Array.Clear(_bands);
-        if (_scene.Options.Style == MusicStyle.Echo) Remember(analyzer, _scene.Options, elapsed);
-        if (analyzer is not null) Fill(analyzer, _scene.Options);
+        if (options.Style == MusicStyle.Echo) Remember(analyzer, options, elapsed);
+        if (analyzer is not null)
+        {
+            if (options.Style is MusicStyle.Peaks or MusicStyle.Sparks) Hold(analyzer, options, elapsed);
+            Fill(analyzer, options, seconds);
+            if (options.Wasd && !(analyzer.Quiet > 1.5)) Protocol.KeepWasd(_bands, Layout(options.Style));
+        }
         return Protocol.Bands(_bands);
     }
 
@@ -108,8 +135,31 @@ public sealed class MusicSource : ILiveSource
         var level = Math.Min(1, Loudness(analyzer) * options.Sensitivity * Gain);
         _glow += (level - _glow) * Math.Min(1, elapsed / .25);
         var color = options.Color ?? Turns[_turn % Turns.Length];
-        var light = (.12 + .88 * _glow) * (options.Color is null || _turn % 2 == 0 ? 1 : .45) * options.Brightness / Effect.MaxLevel * (analyzer.Quiet > 1.5 ? 0 : 1);
+        if (options.Style == MusicStyle.Tone)
+        {
+            // El color va hacia el tono que más pesa, sin saltos.
+            double sum = 0, weight = 0;
+            for (var band = 0; band < MusicAnalyzer.BandCount; band++) (sum, weight) = (sum + band * analyzer.Levels[band], weight + analyzer.Levels[band]);
+            if (weight > .05) _tone += (sum / weight / (MusicAnalyzer.BandCount - 1) - _tone) * Math.Min(1, elapsed / .35);
+            if (options.Color is null)
+            {
+                var place = Math.Clamp(_tone, 0, 1) * (Turns.Length - 2);
+                var (low, high) = (Turns[(int)place], Turns[(int)place + 1]);
+                color = [.. low.Zip(high, (a, b) => (byte)double.Lerp(a, b, place % 1))];
+            }
+        }
+        var light = (.12 + .88 * _glow) * (options.Color is null || options.Style == MusicStyle.Tone || _turn % 2 == 0 ? 1 : .45) * options.Brightness / Effect.MaxLevel * (analyzer.Quiet > 1.5 ? 0 : 1);
         return Protocol.ScreenColor((byte)(color[0] * light), (byte)(color[1] * light), (byte)(color[2] * light));
+    }
+
+    /// <summary>Lo que sube de golpe y baja poco a poco.</summary>
+    void Hold(MusicAnalyzer analyzer, MusicOptions options, double elapsed)
+    {
+        var sparks = options.Style == MusicStyle.Sparks;
+        for (var n = 0; n < _held.Length; n++) _held[n] = Math.Max(sparks ? 0 : analyzer.Levels[n], _held[n] - elapsed / (sparks ? .5 : .9));
+        if (sparks && analyzer.Beats != _beats)
+            for (var n = 0; n < 5; n++) _held[(analyzer.Beats * 7 + n * 3 + n * n) % _held.Length] = 1;
+        _beats = analyzer.Beats;
     }
 
     /// <summary>Lo que sonó hace poco, para que viaje hacia los lados.</summary>
@@ -150,19 +200,35 @@ public sealed class MusicSource : ILiveSource
         catch (InvalidOperationException) { Close(); } // Se vuelve a abrir en el próximo intento.
     }
 
-    void Fill(MusicAnalyzer analyzer, MusicOptions options)
+    void Fill(MusicAnalyzer analyzer, MusicOptions options, double seconds)
     {
-        int Steps(double level, int most) => (int)Math.Round(Math.Min(1, level * options.Sensitivity * Gain) * most);
+        if (options.Style == MusicStyle.Party)
+            options = options with { Style = (analyzer.Beats / 8 % 4) switch { 0 => MusicStyle.Bars, 1 => MusicStyle.Mountain, 2 => MusicStyle.Swell, _ => MusicStyle.Valley } };
+        int Steps(double level, int most) => (int)Math.Round(Math.Clamp(level * options.Sensitivity * Gain, 0, 1) * most);
         if (options.Style == MusicStyle.Bars)
         {
             for (var band = 0; band < _bands.Length; band++) _bands[band] = (byte)Steps(analyzer.Levels[band], Protocol.BandMax);
             return;
         }
-        if (options.Style is MusicStyle.Mountain or MusicStyle.Echo)
+        if (options.Style is MusicStyle.Peaks or MusicStyle.Sparks or MusicStyle.Carve or MusicStyle.Swell)
+        {
+            var loud = Loudness(analyzer);
+            for (var column = 0; column < _bands.Length; column++)
+                _bands[column] = (byte)(options.Style switch
+                {
+                    MusicStyle.Peaks => Steps(_held[column], Protocol.BandMax),
+                    MusicStyle.Sparks => (int)Math.Round(_held[column] * Protocol.BandMax),
+                    MusicStyle.Carve => analyzer.Quiet > 1.5 ? 0 : Protocol.BandMax - Steps(analyzer.Levels[column], Protocol.BandMax),
+                    _ => Steps(loud * (.55 - .45 * Math.Cos(2 * Math.PI * (seconds / 1.7 - column / 9.0))), Protocol.BandMax),
+                });
+            return;
+        }
+        if (options.Style is MusicStyle.Mountain or MusicStyle.Echo or MusicStyle.Valley)
         {
             for (var column = 0; column < _bands.Length; column++)
             {
                 var side = column < 8 ? 7 - column : column - 8;
+                if (options.Style == MusicStyle.Valley) side = 7 - side;
                 _bands[column] = options.Style == MusicStyle.Echo ? (byte)Math.Round(_past[side] * (1 - side * .06) * Protocol.BandMax)
                     : (byte)Steps(Math.Max(analyzer.Levels[side * 2], analyzer.Levels[side * 2 + 1]), Protocol.BandMax);
             }
@@ -175,6 +241,7 @@ public sealed class MusicSource : ILiveSource
             var fromBottom = KeyMap.Rows - 1 - row;
             var level = Math.Max(analyzer.Pulse, .35 * analyzer.Volume);
             if (options.Style == MusicStyle.Meter) level = Loudness(analyzer);
+            else if (options.Style == MusicStyle.Gem) level = Loudness(analyzer) * 1.45 - Math.Abs(row - 2.5) * .2;
             else if (options.Style != MusicStyle.Beat)
             {
                 level = 0;
