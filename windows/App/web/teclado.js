@@ -15,26 +15,26 @@ function modeLeds(mode){
 
 const texts={
   original:s=>[lightName(s.modo),'Es la luz que ya tenía tu teclado.'],
-  ours:s=>[lightName(s.modo),'Se queda en el teclado aunque cierres la aplicación o apagues el PC.'],
+  ours:s=>[lightName(s.modo),'Se queda puesta aunque cierres la app o apagues la PC.'],
   chosenOutside:s=>[lightName(s.modo),'La elegiste con el teclado o con GearHub.'],
-  alreadyRestored:s=>[lightName(s.modo),'Ya es la luz de antes. Volver a la luz de antes lo comprueba y cierra el respaldo.'],
-  incomplete:()=>['Una imagen se quedó a medias','Pulsa Volver a la luz de antes para recuperar todo.'],
-  unsupportedMode:()=>['No se puede copiar la luz actual','Es un modo especial que después no se podría recuperar. Elige otro efecto con el teclado y pulsa Comprobar.'],
-  otherProfile:s=>['El respaldo es de otro perfil','Se hizo en el perfil '+(s.respaldo?.perfil??'anterior')+' y ahora usas el '+s.perfil+'. Vuelve a ese perfil y pulsa Comprobar.'],
-  damagedBackup:()=>['No se puede leer el respaldo','No se cambiará nada en el teclado. Si tienes una copia, ábrela con Importar.'],
-  unverified:s=>['Resultado sin verificar',s.problema+' El respaldo se conserva. Pulsa Comprobar.']
+  alreadyRestored:s=>[lightName(s.modo),'Ya es la luz de antes. Pulsa Volver a la luz de antes para terminar.'],
+  incomplete:()=>['Una foto se quedó a medias','Pulsa Volver a la luz de antes para recuperar todo.'],
+  unsupportedMode:()=>['No se puede copiar la luz actual','Después no se podría recuperar. Cambia de efecto con el teclado y pulsa Comprobar.'],
+  otherProfile:s=>['La copia es de otro perfil','Se hizo en el perfil '+(s.respaldo?.perfil??'anterior')+' y ahora usas el '+s.perfil+'. Vuelve a ese perfil y pulsa Comprobar.'],
+  damagedBackup:()=>['No se puede leer tu copia','No se cambiará nada en el teclado. Si tienes una copia, ábrela con Importar.'],
+  unverified:s=>['No se sabe si funcionó',s.problema+' Tu copia sigue guardada. Pulsa Comprobar.']
 };
 const troubles={absent:'Sin teclado',multiple:'Hay más de un teclado',incompatible:'Teclado no compatible',busy:'El teclado está ocupado',failed:'No se pudo completar'};
 // Título, explicación y tono de lo que pasa ahora.
 function stateNow(){
   const s=kb;
   if(working)return [working,'No desconectes el cable.','busy'];
-  if(checking)return ['Comprobando el teclado','Solo se lee. No cambia nada.','busy'];
+  if(checking)return ['Comprobando el teclado','Solo lo mira. No cambia nada.','busy'];
   if(inKeys()&&s.vivo!=='left'){const own=keysState();if(own)return own}
   if(s.vivo==='waiting')return ['En vivo, esperando al teclado','Conecta el cable y seguirá solo.','warn'];
-  if(s.vivo==='left')return ['El teclado se quedó esperando una luz en vivo','EITO RGB se cerró sin poder devolver la tuya. Al recuperarla vuelve: '+lightName(s.modo)+'.','warn'];
-  if(s.vivo==='on'&&live)return [live.name,'Sigue aunque minimices EITO RGB. Al detener o cerrar vuelve: '+lightName(s.modo)+'.','live'];
-  if(s.conexion==='absent')return ['Sin teclado','Puedes diseñar igual. Conecta el R82 HE por cable para verlo en él.','off'];
+  if(s.vivo==='left')return ['El teclado se quedó esperando una luz en vivo','La app se cerró antes de tiempo. Pulsa el botón y vuelve: '+lightName(s.modo)+'.','warn'];
+  if(s.vivo==='on'&&live)return [live.name,'Puedes minimizar la app. Al detener o cerrar vuelve: '+lightName(s.modo)+'.','live'];
+  if(s.conexion==='absent')return ['Sin teclado','Conéctalo con el cable. Mientras, puedes probar todo en el dibujo.','off'];
   if(s.conexion==='ready'||s.luz==='unverified')return [...texts[s.luz](s),{ours:'ok',original:'ready',chosenOutside:'ready',alreadyRestored:'ready'}[s.luz]??'warn'];
   return [troubles[s.conexion]??'Teclado sin comprobar',s.problema??'',s.conexion==='unknown'?'off':'warn'];
 }
@@ -73,7 +73,7 @@ function showKeyboard(){
   }
   const there=alreadyThere(),empty=tab==='memoria'&&(!pictures()||isDark(pictures()[memorySlot]));
   show('apply',!mine);
-  $('apply').textContent=tab==='efectos'?(there?'Ya está puesto':'Poner este efecto'):tab==='memoria'?(there?'Se está mostrando':'Mostrar en el teclado'):tab==='disenos'?'Guardar en el teclado…':'Poner en vivo';
+  $('apply').textContent=tab==='efectos'?(there?'Ya está puesto':'Poner este efecto'):tab==='memoria'?(there?'Se está mostrando':'Mostrar en el teclado'):tab==='disenos'?'Guardar en el teclado…':'Poner en el teclado';
   $('apply').disabled=!free||!kb.puedeEscribir||there||empty;
 }
 // Tras leer el teclado también cambian las miniaturas de Memoria.
@@ -147,7 +147,7 @@ $('apply').onclick=e=>{
   if(inKeys())({macros:saveMacros,perfiles:useProfile}[tab]??saveKeys)();
   else if(tab==='disenos')openOperation(false);
   else if(tab==='efectos')order('Poniendo el efecto','teclado.efecto',effectBytes());
-  else if(tab==='memoria')order('Mostrando el patrón '+(memorySlot+1),'teclado.mostrar',{patron:memorySlot});
+  else if(tab==='memoria')order('Mostrando la foto '+(memorySlot+1),'teclado.mostrar',{patron:memorySlot});
   else startLive();
 };
 $('stop').onclick=e=>{if(e.isTrusted)order(kb.vivo==='left'?'Recuperando la luz':'Deteniendo la luz en vivo','vivo.detener')};
@@ -162,7 +162,7 @@ $('similar').onclick=()=>{
     openTab('efectos');say('Este efecto mueve todo el teclado y se queda aunque cierres la app. Pulsa Poner este efecto.');
   }else{
     prefs.movimiento.estilo=effect==='pulse'?'respirar':'mezcla';
-    openTab('movimiento');$('moDesign').onclick();say('Son los colores de tu diseño, moviéndose en todo el teclado. Pulsa Poner en vivo.');
+    openTab('movimiento');$('moDesign').onclick();say('Son los colores de tu diseño, moviéndose en todo el teclado. Pulsa Poner en el teclado.');
   }
 };
 $('restore').onclick=()=>openOperation(true);
@@ -174,7 +174,7 @@ $('memEdit').onclick=()=>{
   change(()=>{
     design.brightness=100;design.signature.enabled=false;
     design.fixed=Object.fromEntries(items.map((k,i)=>[k.code,seen[i][1]]));
-  },'Colores del '+name+' en el editor. El teclado sigue igual. Usa Deshacer para volver.');
+  },'Ya puedes retocar la '+name+'. Tu teclado sigue igual.');
 };
 
 // Aviso para guardar una imagen o volver a la luz de antes. Lee el teclado, pide un permiso y espera el clic.
@@ -191,19 +191,19 @@ function showSlots(){
   const all=pictures();
   $('opSlots').replaceChildren(...all.map((picture,n)=>{
     const b=document.createElement('button'),label=document.createElement('span');
-    label.textContent=n+1+(n===0?', protegido':isDark(picture)?', vacío':'');
+    label.textContent=n+1+(n===0?', no se cambia':isDark(picture)?', vacía':'');
     b.setAttribute('role','radio');b.setAttribute('aria-checked',n===opSlot);b.disabled=n===0;b.title=slotName(n);
     b.append(thumb(ledsFrom(asSeen(picture)),88),label);
     b.onclick=()=>{opSlot=n;showSlots();$('opSlots').children[n].focus()};
     return b;
   }));
   const dark=isDark(pixels),ours=kb.respaldo?.patrones.some(p=>p.patron===opSlot),empty=isDark(all[opSlot]);
-  $('opNote').textContent=dark?'La imagen no tiene luz. Sube el brillo o elige otros colores.':
-    !isStill(design)&&animated()?'Tu diseño se mueve en pantalla, pero en el teclado queda esta imagen fija. Para que se mueva, usa Movimiento o Efectos.':'Es la imagen exacta que se guardará.';
+  $('opNote').textContent=dark?'Está todo apagado. Sube el brillo o elige otros colores.':
+    !isStill(design)&&animated()?'En el teclado queda quieto, como esta foto. Si lo quieres con movimiento, usa Movimiento o Efectos.':'Así quedará en tu teclado.';
   $('opList').replaceChildren(
-    line(empty?'El patrón '+(opSlot+1)+' está vacío.':ours?'Reemplaza la imagen que guardaste antes en el patrón '+(opSlot+1)+'.':
-      'El patrón '+(opSlot+1)+' ya tiene una imagen. Se copia en este PC antes de reemplazarla.'),
-    line('Puedes deshacerlo con Volver a la luz de antes, también otro día.'),
+    line(empty?'La foto '+(opSlot+1)+' está vacía.':ours?'Cambia la foto '+(opSlot+1)+', que guardaste antes.':
+      'La foto '+(opSlot+1)+' ya tiene algo. Primero se guarda una copia en tu PC.'),
+    line('Si no te gusta, pulsa Volver a la luz de antes.'),
     line('Cierra GearHub y no desconectes el cable. Tarda unos segundos.'));
   $('opConfirm').disabled=dark||!permit;
 }
@@ -235,7 +235,7 @@ async function openOperation(restoring,slot=4){
     $('opNote').textContent=outside?'':'Vuelve: '+lightName(modo)+'.';
     show('opChoice',outside);
     $('opKeepText').textContent='Dejar el que tienes ahora: '+lightName(kb.modo);$('opOriginalText').textContent='Volver al de antes: '+lightName(modo);
-    $('opList').replaceChildren(...patrones.map(p=>line('Patrón '+(p.patron+1)+': '+(isDark(decode(p.antes))?'queda vacío, como estaba.':'vuelve la imagen que tenía.'))),
+    $('opList').replaceChildren(...patrones.map(p=>line('Foto '+(p.patron+1)+': '+(isDark(decode(p.antes))?'queda vacía, como estaba.':'vuelve la que tenía.'))),
       line('Cierra GearHub y no desconectes el cable. Tarda unos segundos.'));
     confirm.disabled=false;
   }
@@ -255,7 +255,7 @@ $('opConfirm').onclick=async e=>{
   $('opNote').textContent='No desconectes el cable.';$('opList').replaceChildren();$('opResult').textContent='';
   show('opChoice',false);show('opMoment',false);show('opSlots',false);show('opProgress',true);
   $('opProgress').querySelector('progress').value=0;$('opProgress').querySelector('span').textContent='';
-  working=restoring?'Recuperando la luz de antes':'Guardando la imagen';showKeyboard();
+  working=restoring?'Recuperando la luz de antes':'Guardando la foto';showKeyboard();
   try{
     kb=await call(restoring?'teclado.restaurar':'teclado.guardar',
       restoring?{permiso,conservarModo:$('opKeep').checked}:{permiso,patron:opSlot,colores:encode(pixels)});
@@ -263,8 +263,8 @@ $('opConfirm').onclick=async e=>{
   working='';settleLive();
   const good=kb.conexion==='ready'&&(restoring?!kb.respaldo:shownSlot()===opSlot);
   const [title,text]=kb.conexion==='ready'||kb.luz==='unverified'?texts[kb.luz](kb):[troubles[kb.conexion]??'No se pudo completar',kb.problema];
-  $('opTitle').textContent=good?(restoring?'Has vuelto a la luz de antes':'Imagen guardada y comprobada'):title;
-  $('opNote').textContent=good?(restoring?'Se comprobó leyendo el teclado: '+lightName(kb.modo)+'.':'Está en el patrón '+(opSlot+1)+' y ya se ve en el teclado.'):text;
+  $('opTitle').textContent=good?(restoring?'Volvió la luz de antes':'Listo, ya está en tu teclado'):title;
+  $('opNote').textContent=good?(restoring?'Ahora está: '+lightName(kb.modo)+'.':'Quedó en la foto '+(opSlot+1)+'.'):text;
   show('opProgress',false);show('opConfirm',false);show('opImage',good&&!restoring);
   if(good&&!restoring)drawLeds($('opImage'),modeLeds(kb.modo),Math.min(560,innerWidth-140));
   $('opCancel').disabled=false;$('opCancel').textContent='Cerrar';$('opCancel').focus();showKeyboard();

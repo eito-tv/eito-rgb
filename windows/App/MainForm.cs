@@ -9,7 +9,7 @@ sealed class MainForm : Form
 {
     /// <summary>Dominio reservado que nunca existe en Internet. El contenido sale del ejecutable.</summary>
     const string Origin = "https://eito-rgb.invalid";
-    static readonly Color Surface = Color.FromArgb(0x17, 0x19, 0x1E);
+    static readonly Color Surface = Color.FromArgb(0x1C, 0x1B, 0x1A);
 
     readonly Options _options;
     readonly int _showMessage;
@@ -17,6 +17,9 @@ sealed class MainForm : Form
     readonly Bridge _bridge;
     readonly System.Windows.Forms.Timer _deviceSettled = new() { Interval = 900 };
     nint _deviceWatch;
+    bool _listening;
+    /// <summary>Si cada teclado conectado es el R82 HE. Lo que se escribe en otro no cuenta.</summary>
+    readonly Dictionary<nint, bool> _boards = [];
     bool _closing;
 
     public MainForm(Options options, int showMessage)
@@ -56,7 +59,7 @@ sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        Native.DarkTitleBar(Handle, Surface, Color.FromArgb(0xE9, 0xEC, 0xF1));
+        Native.DarkTitleBar(Handle, Surface, Color.FromArgb(0xF6, 0xF3, 0xEE));
         if (!_options.Simulated) _deviceWatch = Native.WatchHid(Handle, HidTransport.InterfaceClass);
     }
 
@@ -193,7 +196,23 @@ sealed class MainForm : Form
             _deviceSettled.Stop();
             _deviceSettled.Start();
         }
+        else if (m.Msg == Native.Input && _listening && Native.ReadKey(m.LParam) is { } key && IsBoard(key.Device) && KeyPresses.SlotOf(key.Code, key.Extended) is { } slot)
+            _bridge.KeyMoved(slot, key.Down);
         base.WndProc(ref m);
+    }
+
+    bool IsBoard(nint device)
+    {
+        if (_boards.TryGetValue(device, out var known)) return known;
+        return _boards[device] = _options.Simulated || HidTransport.IsBoard(Native.RawDeviceName(device));
+    }
+
+    /// <summary>Para las luces que siguen lo que se teclea. Se deja de escuchar en cuanto se quita la luz.</summary>
+    public void ListenKeys(bool on)
+    {
+        if (on == _listening || _closing || !IsHandleCreated) return;
+        _boards.Clear();
+        if (Native.WatchKeys(Handle, on)) _listening = on;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

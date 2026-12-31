@@ -20,7 +20,7 @@ const boardPainter=(()=>{
   // Luz que se ve en una tecla: la del LED más la claridad del plástico blanco cuando está apagado.
   const lit=color=>{
     const v=rgb(color),rest=(1-Math.max(...v)/255)**2;
-    return `rgb(${v.map((c,i)=>Math.round(c+[146,152,166][i]*rest)).join()})`;
+    return `rgb(${v.map((c,i)=>Math.round(c+[158,155,151][i]*rest)).join()})`;
   };
   // El logo se enciende con los colores del teclado.
   const glow=table.getContext('2d',{alpha:false});
@@ -63,9 +63,9 @@ const boardPainter=(()=>{
     strap.roundRect(left-13,a,26,b-a,7);
     const slot=new Path2D();slot.roundRect(left-8,a+8,5,b-a-16,2.5);
     c.save();c.shadowColor='#000a';c.shadowBlur=7;c.shadowOffsetY=4;
-    c.fillStyle=gradient(0,height,[[0,'#f4f5f8'],[.5,'#e4e7ec'],[1,'#c9cdd6']]);
+    c.fillStyle=gradient(0,height,[[0,'#f8f7f5'],[.5,'#ebe9e6'],[1,'#d0cdc8']]);
     c.fill(strap);c.fill(body);c.restore();
-    c.fillStyle='#10121a';c.fill(slot);
+    c.fillStyle='#171513';c.fill(slot);
     c.strokeStyle='#ffffff';c.lineWidth=1;c.beginPath();c.moveTo(left+9,2.5);c.lineTo(right-9,2.5);c.stroke();
     // La luz se escapa un poco sobre el plástico y sale entera por los huecos.
     const holes=wells();
@@ -77,22 +77,22 @@ const boardPainter=(()=>{
     const w=k.w/4,l=X(k.x/4),r=X(k.x/4+w),s=side*ux,g=slit*ux,y=t=>Y(k.row,t),data=relief[i];
     const faceL=l+s,faceR=r-s,line=Math.max(1.7,.038*ux);
     // Fondo del hueco: oscuro arriba, con la luz asomando entre los hombros de las teclas.
-    c.fillStyle=gradient(y(-.01),y(shoulder+.06),[[0,'#14161dc8'],[.55,'#14161d70'],[1,'#14161d00']]);
+    c.fillStyle=gradient(y(-.01),y(shoulder+.06),[[0,'#191715c8'],[.55,'#19171570'],[1,'#19171500']]);
     c.fillRect(l,y(0),r-l,(shoulder+.06)*uy);
     // Costados y frente: dejan pasar más luz cuanto más abajo.
-    const milk=(a,b)=>[[0,'#eceef3'+a],[1,'#eceef3'+b]];
+    const milk=(a,b)=>[[0,'#f0eeeb'+a],[1,'#f0eeeb'+b]];
     for(const [edge,out] of [[faceL,l+g],[faceR,r-g]]){
       const p=polygon([[edge,y(top+.02)],[edge,y(bottom)],[out,y(foot)],[out,y(shoulder)]]);
       c.fillStyle=gradient(edge,out,milk('d8','4d'),true);c.fill(p);
-      c.fillStyle=gradient(y(top),y(foot),[[0,'#2a2f3d30'],[1,'#2a2f3d10']]);c.fill(p);
+      c.fillStyle=gradient(y(top),y(foot),[[0,'#332f2b30'],[1,'#332f2b10']]);c.fill(p);
     }
     const front=polygon([[faceL-1,y(bottom-.05)],[faceR+1,y(bottom-.05)],[r-g,y(foot)],[l+g,y(foot)]]);
-    c.fillStyle=gradient(y(bottom),y(foot),[[0,'#d3d7dffa'],[.45,'#dfe2e8f0'],[1,'#e8ebf0b8']]);c.fill(front);
+    c.fillStyle=gradient(y(bottom),y(foot),[[0,'#d9d6d2fa'],[.45,'#e5e2dff0'],[1,'#eceae7b8']]);c.fill(front);
     // Cara superior.
     const face=new Path2D(),radius=Math.min(.1*ux,.16*uy);
     face.roundRect(faceL,y(top),faceR-faceL,(bottom-top)*uy,radius);
-    c.fillStyle=gradient(y(top),y(bottom),[[0,'#ffffff'],[1,'#e9ecf1']]);c.fill(face);
-    c.strokeStyle=gradient(y(top),y(bottom),[[0,'#ffffff'],[.6,'#ffffff60'],[1,'#8b92a340']]);c.lineWidth=1;c.stroke(face);
+    c.fillStyle=gradient(y(top),y(bottom),[[0,'#ffffff'],[1,'#efedea']]);c.fill(face);
+    c.strokeStyle=gradient(y(top),y(bottom),[[0,'#ffffff'],[.6,'#ffffff60'],[1,'#9a948c40']]);c.lineWidth=1;c.stroke(face);
 
     // Líneas translúcidas: se recortan para que pase la luz. Un velo oscuro las separa del plástico blanco.
     const onFace=new Path2D(),around=new Path2D();
@@ -104,7 +104,7 @@ const boardPainter=(()=>{
       const fade=(a,b,rgb)=>gradient(y(top),y(foot),[[0,`rgb(${rgb} / ${a})`],[1,`rgb(${rgb} / ${b})`]]);
       c.lineWidth=width;
       c.globalCompositeOperation='destination-out';c.strokeStyle=fade(alphaTop,alphaBottom,'0 0 0');c.stroke(path);
-      c.globalCompositeOperation='source-over';c.strokeStyle=fade(inkTop,inkBottom,'12 14 22');c.stroke(path);
+      c.globalCompositeOperation='source-over';c.strokeStyle=fade(inkTop,inkBottom,'20 17 15');c.stroke(path);
     };
     c.save();c.clip(face);cut(onFace,line*3.4,.2,.26,.05,.05);cut(onFace,line,1,1,.2,.16);c.restore();
     cut(around,line*.9,.9,1,.12,.06);
@@ -124,7 +124,7 @@ const boardPainter=(()=>{
       }
       c.lineWidth=Math.max(1.8,size*.17);
     }else c.scale(1.1,1);
-    for(const [mode,color] of [['destination-out','#000'],['source-over','#0b0d1699']]){
+    for(const [mode,color] of [['destination-out','#000'],['source-over','#14110f99']]){
       c.globalCompositeOperation=mode;c.fillStyle=c.strokeStyle=color;
       if(arrow){c.stroke(shaft);c.fill(tip)}else c.fillText(legends[k.code]??k.label,0,0);
     }

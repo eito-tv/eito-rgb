@@ -143,7 +143,7 @@ sealed class KeyboardSession(IKeyboardChannel channel, Pacer pacer, ReportKind l
         }
         pacer.Wait(600);
         Check(ReadPicture(slot).AsSpan().SequenceEqual(picture), Fault.Mismatch,
-            $"La relectura del patrón {slot + 1} no coincide con lo enviado. No se repetirá la escritura.");
+            $"La foto {slot + 1} no quedó como se envió. No se volverá a intentar sola.");
     }
 
     /// <summary>La música o el color de este momento, en un solo informe que el teclado no guarda ni contesta.</summary>
@@ -181,7 +181,7 @@ sealed class KeyboardSession(IKeyboardChannel channel, Pacer pacer, ReportKind l
             Send(column == KeyColumn.SnapPartner ? Protocol.PartnerReport(at, to[column][at], last) : Protocol.KeysPage(column, to[column], at, last));
         }
         pacer.Wait(1000);
-        Check(ReadKeys().SameAs(to), Fault.Mismatch, "La relectura no coincide con lo enviado. No se repetirá el cambio.");
+        Check(ReadKeys().SameAs(to), Fault.Mismatch, "No quedó como se envió. No se volverá a intentar solo.");
     }
 
     /// <summary>Qué hace cada tecla en un perfil, de 1 a 4. Se lee dos veces, como los ajustes.</summary>
@@ -228,7 +228,7 @@ sealed class KeyboardSession(IKeyboardChannel channel, Pacer pacer, ReportKind l
             Send(Protocol.FnReport(to.Layer, slot, to.At(slot)));
         }
         pacer.Wait(1000);
-        Check(ReadFn() is { } now && now.SameAs(to), Fault.Mismatch, "La relectura no coincide con lo enviado. No se repetirá el cambio.");
+        Check(ReadFn() is { } now && now.SameAs(to), Fault.Mismatch, "No quedó como se envió. No se volverá a intentar solo.");
     }
 
     /// <summary>La posición en <see cref="Protocol.Rates"/>.</summary>

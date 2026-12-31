@@ -189,7 +189,7 @@ public sealed class KeySettingsTests : IDisposable
         Device.DamageKeys = true;
         var status = _service.ChangeKeys(Change(Letter, W));
         Assert.True(status.Unverified);
-        Assert.Contains("no coincide", status.Problem);
+        Assert.Contains("No quedó como se envió", status.Problem);
         Assert.Null(status.Table);
         Device.DamageKeys = false;
         Assert.Contains("cambiaron", _service.RestoreKeys().Problem); // Primero hay que ver cómo quedó.

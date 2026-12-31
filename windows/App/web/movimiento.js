@@ -7,13 +7,26 @@ const motionStyles=[
   {id:'alarma',name:'Alarma',text:'Salta de un color a otro.'},
   {id:'brasas',name:'Brasas',text:'Tiembla como el fuego de una fogata.'},
   {id:'tormenta',name:'Tormenta',text:'Tu primer color, bajito, con relámpagos.'},
+  {id:'amanecer',name:'Amanecer',text:'Empieza casi a oscuras y se va encendiendo, muy despacio.'},
+  {id:'hueco',name:'Apagar al pulsar',text:'Todo encendido y cambiando de color. Donde tecleas, la columna se apaga y vuelve a subir.',figure:true,typing:true},
+  {id:'saltos',name:'Saltos',text:'Todo apagado. Donde tecleas, la luz salta y cae.',figure:true,typing:true},
+  {id:'onda',name:'Onda al teclear',text:'Cada tecla lanza una onda hacia los dos lados.',figure:true,typing:true},
+  {id:'explosion',name:'Explosión',text:'La fila que pulsas se abre desde el centro.',figure:true,typing:true},
+  {id:'combo',name:'Combo',text:'Cuanto más rápido tecleas, más se llena el teclado. Si paras, se vacía.',figure:true,typing:true},
+  {id:'colores',name:'Color por tecla',text:'Cada tecla que pulsas cambia el color de todo el teclado.',typing:true},
   {id:'ola',name:'Ola',text:'Una ola cruza el teclado de lado a lado.',figure:true},
   {id:'llamas',name:'Llamas',text:'Lenguas de fuego que suben y bajan.',figure:true},
   {id:'escaner',name:'Escáner',text:'Una luz va y viene por todo el teclado.',figure:true},
   {id:'gotas',name:'Gotas',text:'Columnas al azar saltan y caen poco a poco.',figure:true},
   {id:'cortina',name:'Cortina',text:'Se abre desde el centro y se vuelve a cerrar.',figure:true},
   {id:'rombo',name:'Rombo',text:'Un rombo crece desde el centro.',figure:true},
-  {id:'carrera',name:'Carrera',text:'Cada fila corre a su propio ritmo.',figure:true}
+  {id:'carrera',name:'Carrera',text:'Cada fila corre a su propio ritmo.',figure:true},
+  {id:'marea',name:'Marea',text:'El color sube como el mar y vuelve a bajar.',figure:true},
+  {id:'domino',name:'Dominó',text:'Las columnas caen una tras otra y se levantan igual.',figure:true},
+  {id:'colinas',name:'Colinas',text:'Dos montañas de luz se cruzan de lado a lado.',figure:true},
+  {id:'reloj',name:'Reloj de arena',text:'Se llena por arriba y por abajo, y se cierra en el centro.',figure:true},
+  {id:'tambor',name:'Tambor',text:'Dos golpes de luz desde el centro.',figure:true},
+  {id:'escalera',name:'Escalera',text:'Las filas avanzan una detrás de otra.',figure:true}
 ];
 const mixes=[
   ['EITO',['#ff182e','#ffcb47']],['Fuego',['#ff2200','#ff7a18','#ffcb47']],['Hielo',['#00d5ff','#3d5bff','#dff6ff']],['Neón',['#ff3df2','#00e5ff','#7a4dff']],
@@ -27,7 +40,7 @@ const motionContent=()=>{
 };
 views.movimiento={
   list:'Movimiento',pick:'Elige uno',
-  items:()=>[['Todo el teclado',s=>!s.figure],['Figuras',s=>s.figure]].map(([group,test])=>[group,motionStyles.filter(test).map(s=>({...s,...look(s.id)}))]),
+  items:()=>[['Siguen lo que tecleas',s=>s.typing],['Todo el teclado',s=>!s.figure&&!s.typing],['Figuras',s=>s.figure&&!s.typing]].map(([group,test])=>[group,motionStyles.filter(test).map(s=>({...s,...look(s.id)}))]),
   current:()=>prefs.movimiento.estilo,choose:id=>{prefs.movimiento.estilo=id},
   text:()=>motionNow().text,content:motionContent
 };

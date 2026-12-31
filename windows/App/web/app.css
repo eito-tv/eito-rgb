@@ -1,10 +1,11 @@
-/* La luz de la ventana sale del teclado blanco: tiñe la mesa y enciende el logo. El oro queda para lo que actúa sobre él. */
+/* La luz de la ventana sale del teclado blanco: tiñe la mesa y enciende el logo. El fondo es gris sin tinte para no cambiar los colores.
+   El rojo de EITO marca dónde estás y el oro, lo que actúa sobre el teclado. */
 *{box-sizing:border-box}
 :root{
   color-scheme:dark;
-  --case:#0c0f17;--panel:#161b28;--raised:#222a3c;--edge:#36415a;
-  --text:#f4f7fd;--soft:#a5b4c5;--gold:#ffcb47;--ink:#241c05;
-  --snap:#4fd8ff;--ok:#5bd69b;--warn:#ffb25a;--bad:#ff8379;
+  --case:#1c1b1a;--panel:#292725;--raised:#393633;--edge:#57524c;
+  --text:#f8f5f0;--soft:#c4bcb1;--gold:#ffcb47;--red:#ff3347;--ink:#241c05;
+  --snap:#ff9bb0;--ok:#5bd69b;--warn:#ffb25a;--bad:#ff8379;
   --plate:Bahnschrift,"Segoe UI Variable Display","Segoe UI",sans-serif;
 }
 [hidden]{display:none!important}
@@ -24,8 +25,8 @@ button,select,input[type=text]{
   font:inherit;color:inherit;min-height:32px;padding:5px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--raised);
 }
 button{font-weight:550;cursor:pointer;white-space:nowrap}
-button:enabled:hover,select:enabled:hover{border-color:#62708f;background:#2b354b}
-button:enabled:active{background:#1c2333}
+button:enabled:hover,select:enabled:hover{border-color:#857c71;background:#47433e}
+button:enabled:active{background:#2e2b28}
 button:disabled,select:disabled,input:disabled{opacity:.42;cursor:default}
 .quiet{background:none;border-color:transparent;color:var(--soft)}
 .quiet:enabled:hover{color:var(--text);background:var(--raised);border-color:transparent}
@@ -46,7 +47,7 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;paddin
 #tabs{display:flex;gap:2px;min-width:0}
 #tabs button{display:flex;align-items:center;gap:5px;position:relative;min-height:38px;padding:5px 7px;border-color:transparent;background:none;color:var(--soft);font:600 14.5px var(--plate)}
 #tabs button:hover{color:var(--text)}
-#tabs button[aria-selected=true]{color:var(--text);background:var(--raised)}
+#tabs button[aria-selected=true]{color:var(--text);background:var(--raised);box-shadow:inset 0 -3px 0 var(--red)}
 #tabs svg{flex:none;width:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #tabs button[aria-selected=true] svg{color:var(--gold)}
 #tab-pulsacion{margin-left:11px}
@@ -68,8 +69,8 @@ h2{font-size:15px}
 }
 .list button:not(:has(canvas)){min-height:32px;padding:3px 8px}
 .list button:hover{background:var(--panel)}
-.list button[aria-current=true]{background:var(--raised);color:var(--text)}
-.list canvas,#opSlots canvas,footer canvas{flex:none;border-radius:4px;background:#e9ecf1;box-shadow:0 0 0 2px #e9ecf1}
+.list button[aria-current=true]{background:var(--raised);color:var(--text);box-shadow:inset 3px 0 0 var(--red)}
+.list canvas,#opSlots canvas,footer canvas{flex:none;border-radius:4px;background:#efece8;box-shadow:0 0 0 2px #efece8}
 .list .strip{box-shadow:none;border-radius:6px}
 .list span{overflow:hidden;text-overflow:ellipsis}
 .list small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
@@ -105,24 +106,24 @@ main{grid-area:main;display:flex;flex-direction:column;gap:8px;min-height:0;padd
 #board canvas:first-child{inset:auto;z-index:-2}
 #board canvas:nth-of-type(2){width:100%;height:100%}
 /* Reflejo de la luz en la mesa. */
-#board canvas:nth-of-type(3){inset:-34px 0 -46px;width:100%;height:calc(100% + 80px);z-index:-3;opacity:.34;-webkit-mask:radial-gradient(closest-side,#000 62%,#0000);mask:radial-gradient(closest-side,#000 62%,#0000)}
+#board canvas:nth-of-type(3){inset:-34px 0 -46px;width:100%;height:calc(100% + 80px);z-index:-3;opacity:.5;-webkit-mask:radial-gradient(closest-side,#000 62%,#0000);mask:radial-gradient(closest-side,#000 62%,#0000)}
 .key{position:relative;min-width:0;min-height:0;padding:0;border:0;border-radius:7px;background:none;color:transparent;font-size:12px}
-.key:enabled:hover{box-shadow:inset 0 0 0 2px #1b2233}.key:enabled:is(:hover,:active){background:none}
+.key:enabled:hover{box-shadow:inset 0 0 0 2px #26221f}.key:enabled:is(:hover,:active){background:none}
 .key[aria-pressed=true]:after,[data-tab=disenos] .key[data-step]:before{position:absolute;right:calc(var(--u)*.17 + 4px);top:calc(var(--row)*.045 + 4px)}
-.key[aria-pressed=true]:after{content:"";width:6px;height:6px;border-radius:50%;background:#1b2233;box-shadow:0 0 0 1.5px #fff}
+.key[aria-pressed=true]:after{content:"";width:6px;height:6px;border-radius:50%;background:#26221f;box-shadow:0 0 0 1.5px #fff}
 #board:not(:has(.key[aria-pressed=false])) .key:after{display:none}
 body:not([data-tab=disenos]) .key:after,body:not([data-tab=disenos],[data-tab=pulsacion],[data-tab=teclas],[data-tab=macros],[data-tab=perfiles]) .key:before{display:none!important}
 /* Pulsación, Teclas, Macros y Perfiles: lo que mide, hace o el orden de cada una, escrito encima. */
 :is([data-tab=pulsacion],[data-tab=teclas],[data-tab=macros],[data-tab=perfiles]) .key:before{
   content:attr(data-note);position:absolute;top:calc(var(--row)*.14);left:50%;transform:translateX(-50%);max-width:calc(100% - var(--u)*.26);padding:0 5px;overflow:hidden;text-align:center;white-space:nowrap;text-overflow:ellipsis;
-  min-width:0;color:#f4f7fd;font:600 12px/1.5 var(--plate);font-variant-numeric:tabular-nums;border-radius:4px;
+  min-width:0;color:#f8f5f0;font:600 12px/1.5 var(--plate);font-variant-numeric:tabular-nums;border-radius:4px;
 }
-.key[data-note]:not([data-note=""],.draft):before{background:#161b28e0}
+.key[data-note]:not([data-note=""],.draft):before{background:#292725e6}
 :is([data-tab=pulsacion],[data-tab=perfiles]) .key[data-rapid="1"]:before{color:var(--gold)}
 :is([data-tab=pulsacion],[data-tab=perfiles]) .key[data-snap="1"]:before{box-shadow:0 3px 0 -1px var(--snap)}
 :is([data-tab=pulsacion],[data-tab=teclas],[data-tab=macros],[data-tab=perfiles]) .key.draft:before{background:var(--gold);color:var(--ink)}
-:is([data-tab=pulsacion],[data-tab=teclas],[data-tab=macros],[data-tab=perfiles]) .key.chosen{box-shadow:inset 0 0 0 3px #1b2233,0 0 0 1px #1b2233}
-[data-tab=disenos] .key[data-step]:before{content:attr(data-step);min-width:14px;border-radius:4px;background:#1b2233;color:#fff;font:700 10.5px/14px var(--plate)}
+:is([data-tab=pulsacion],[data-tab=teclas],[data-tab=macros],[data-tab=perfiles]) .key.chosen{box-shadow:inset 0 0 0 3px #26221f,0 0 0 1px #26221f}
+[data-tab=disenos] .key[data-step]:before{content:attr(data-step);min-width:14px;border-radius:4px;background:#26221f;color:#fff;font:700 10.5px/14px var(--plate)}
 
 /* Las cinco cubiertas ocupan el mismo sitio: al cambiar de pestaña el teclado no salta. */
 .decks{flex:none;display:grid;border-radius:12px;background:var(--panel)}
@@ -138,7 +139,7 @@ h3{font-size:15px}
 #fine{inset:auto;margin:0;width:330px;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:inherit;box-shadow:0 16px 44px #000b}
 #fine:popover-open{display:grid;gap:9px}#fine .slider{grid-template-columns:116px 1fr 58px}
 /* Una pareja puesta lleva la misma raya que sus dos teclas en el dibujo. */
-#snapPairs button[aria-pressed=true]{border-color:var(--snap);background:#1d3a4d;box-shadow:inset 0 -3px 0 var(--snap)}
+#snapPairs button[aria-pressed=true]{border-color:var(--snap);background:#4d2f36;box-shadow:inset 0 -3px 0 var(--snap)}
 #snapNote.warn{color:var(--warn)}
 #taLayer{flex:none;gap:6px;flex-wrap:nowrap}#taLayer button{min-height:28px;padding-block:2px}
 #maRecord[aria-pressed=true]{border-color:var(--bad);color:var(--bad)}
@@ -163,7 +164,7 @@ h3{font-size:15px}
 /* Elegir uno entre varios: la muestra enseña el color y el borde, cuál está puesto. */
 .chip{display:flex;align-items:center;gap:8px;padding-inline:9px 12px}
 .chip:before{content:"";width:22px;height:12px;border-radius:3px;background:var(--chip)}
-.chip[aria-checked=true]{border-color:var(--text);background:#33405a}
+.chip[aria-checked=true]{border-color:var(--text);background:#514b43}
 .chip.plain{padding-inline:14px}.chip.plain:before{display:none}
 .small{color:var(--soft);font-size:12.5px}
 .deck select{max-width:100%}
@@ -171,7 +172,7 @@ h3{font-size:15px}
 #order{gap:6px;min-height:32px}
 #order label{
   display:flex;align-items:center;gap:7px;padding:3px 6px 3px 9px;border:1px solid var(--live,var(--edge));border-radius:6px;cursor:pointer;
-  background:color-mix(in srgb,var(--live,#0c0f17) 20%,#0c0f17);font:600 14px var(--plate);
+  background:color-mix(in srgb,var(--live,#1c1b1a) 20%,#1c1b1a);font:600 14px var(--plate);
 }
 #order label.covered{opacity:.55;text-decoration:line-through}
 #order input{width:22px;height:22px}
@@ -187,7 +188,7 @@ h3{font-size:15px}
 
 footer{grid-area:foot;display:flex;align-items:center;gap:8px;padding:12px 16px 12px 20px;background:var(--panel)}
 footer canvas{outline:2px solid var(--tone,var(--edge));outline-offset:4px;margin-right:14px}
-footer[data-tone=ok]{--tone:var(--ok)}footer[data-tone=warn]{--tone:var(--warn)}footer[data-tone=ready]{--tone:#7f8a9d}footer[data-tone=live]{--tone:var(--gold)}
+footer[data-tone=ok]{--tone:var(--ok)}footer[data-tone=warn]{--tone:var(--warn)}footer[data-tone=ready]{--tone:#a89f94}footer[data-tone=live]{--tone:var(--gold)}
 .state{flex:1;min-width:0;display:flex;flex-direction:column}
 .state b{font:600 15px var(--plate)}
 .state span{color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -197,16 +198,16 @@ footer button:not(.quiet){min-height:40px}
 footer #stop{padding:0 20px;font-size:14.5px;border-color:var(--gold);color:var(--gold)}
 
 dialog{width:min(480px,92vw);max-height:94vh;padding:20px 22px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:inherit;box-shadow:0 20px 60px #000b}
-dialog::backdrop{background:#090a0dc4}
+dialog::backdrop{background:#0d0c0bc9}
 dialog h2{font-size:19px;margin-bottom:10px}
 dialog p+p{margin-top:10px}
 dialog .row.end{margin-top:18px}
 #operation{width:min(622px,94vw)}
-#opImage{display:block;box-sizing:content-box;margin-bottom:12px;padding:8px;border-radius:8px;background:#e9ecf1}
+#opImage{display:block;box-sizing:content-box;margin-bottom:12px;padding:8px;border-radius:8px;background:#efece8}
 #opMoment{grid-template-columns:auto 1fr;margin-bottom:8px}
 #opSlots{display:flex;gap:8px;margin-bottom:12px}
 #opSlots button{flex:1;display:grid;justify-items:center;gap:5px;padding:7px 7px 5px;font-size:12.5px;color:var(--soft)}
-#opSlots button[aria-checked=true]{border-color:var(--gold);color:var(--text);background:#33405a}
+#opSlots button[aria-checked=true]{border-color:var(--gold);color:var(--text);background:#514b43}
 #opList{margin:8px 0 0;padding-left:18px;color:var(--soft)}
 #opList:empty{display:none}
 #opList li+li{margin-top:3px}

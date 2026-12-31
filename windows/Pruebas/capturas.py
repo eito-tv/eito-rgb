@@ -16,14 +16,14 @@ FPS, SCALE = 12, 2
 
 # La portada y la tarjeta que sale al compartir el enlace. Sin frases, para que sirvan en cualquier idioma.
 COVER = """<!doctype html><meta charset=utf-8><style>
-*{box-sizing:border-box;margin:0}body{width:%(w)dpx;height:%(h)dpx;overflow:hidden;background:#0c0f17;color:#f4f7fd;position:relative;font-family:Bahnschrift,'Segoe UI',sans-serif}
+*{box-sizing:border-box;margin:0}body{width:%(w)dpx;height:%(h)dpx;overflow:hidden;background:#1c1b1a;color:#f8f5f0;position:relative;font-family:Bahnschrift,'Segoe UI',sans-serif}
 .board,.spill{position:absolute;left:%(left)dpx;top:%(top)dpx;width:%(board)dpx;border-radius:18px}
 .board{mix-blend-mode:lighten}
 .spill{filter:blur(70px) saturate(1.7);opacity:.5;transform:translateY(46px)}
 .name{position:absolute;left:%(pad)dpx;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
 .logo{width:%(logo)dpx;aspect-ratio:512/351;background:linear-gradient(95deg,#ff182e,#ff9d2e 26%%,#ffe04a 42%%,#47f694 60%%,#00c8ff 78%%,#a35bff);-webkit-mask:url(%(mark)s) center/contain no-repeat}
 h1{font-size:%(title)dpx;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:%(gap)dpx}
-p{font-size:%(sub)dpx;color:#a5b4c5;margin-top:14px;font-weight:400}
+p{font-size:%(sub)dpx;color:#c4bcb1;margin-top:14px;font-weight:400}
 </style><img class=spill src="%(img)s"><img class=board src="%(img)s"><div class=name><div class=logo></div><h1>EITO RGB</h1><p>Attack Shark R82 HE</p></div>"""
 
 

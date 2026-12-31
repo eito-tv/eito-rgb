@@ -33,7 +33,7 @@ function freeName(base){
 }
 
 // Dibujo pequeño del teclado con pares [posición, color]. Las teclas sin luz se ven grises, como el plástico.
-const unlit=c=>!c||c==='#000000'?'#b3bac8':c;
+const unlit=c=>!c||c==='#000000'?'#bdb8b1':c;
 function drawLeds(canvas,leds,width){
   const scale=Math.min(2,devicePixelRatio),u=width/64,row=u*4,gap=Math.max(1,u*.45);
   canvas.width=Math.round(width*scale);canvas.height=Math.round(row*6*scale);
@@ -205,11 +205,11 @@ async function importFiles(files){
   if(added.length&&!dirty())activate(added.at(-1),text);else say(text);
 }
 async function importBackup(text){
-  if(!await ask({title:'¿Abrir este respaldo de iluminación?',text:'Úsalo solo si es tuyo y de este mismo teclado. Sirve para volver a la luz que tenías antes de cambiarla. Todavía no se enviará nada.',
-    buttons:[['Cancelar',null],['Abrir respaldo',true,true]]}))return;
+  if(!await ask({title:'¿Abrir esta copia de tus luces?',text:'Úsala solo si es de este mismo teclado. Sirve para volver a la luz de antes. Todavía no cambia nada.',
+    buttons:[['Cancelar',null],['Abrir copia',true,true]]}))return;
   try{
     const r=await call('respaldo.importar',{texto:text});
-    say('Respaldo del perfil '+r.perfil+' abierto. Pulsa Volver a la luz de antes cuando quieras recuperarla.');
+    say('Copia abierta. Pulsa Volver a la luz de antes cuando quieras.');
     document.dispatchEvent(new Event('backupchange'));
   }catch(e){failed(e)}
 }

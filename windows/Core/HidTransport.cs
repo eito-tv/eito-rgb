@@ -10,7 +10,7 @@ namespace EitoRgb.Core;
 /// </summary>
 public sealed class HidTransport : IKeyboardTransport
 {
-    const string Hardware = "vid_3151&pid_502d&mi_02";
+    const string Board = "vid_3151&pid_502d", Hardware = Board + "&mi_02";
     const uint GenericReadWrite = 0xC0000000, ShareAll = 3, OpenExisting = 3;
     const int SharingViolation = 32, AccessDenied = 5;
 
@@ -19,6 +19,9 @@ public sealed class HidTransport : IKeyboardTransport
     {
         get { HidD_GetHidGuid(out var guid); return guid; }
     }
+
+    /// <summary>Cualquier parte del R82 HE, también las que envían las teclas a Windows, que no son la de los ajustes.</summary>
+    public static bool IsBoard(string interfacePath) => interfacePath.Contains(Board, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Indica si un aviso de Windows se refiere a un teclado compatible.</summary>
     public static bool Concerns(string interfacePath) => interfacePath.Contains(Hardware, StringComparison.OrdinalIgnoreCase);

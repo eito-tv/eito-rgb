@@ -30,6 +30,7 @@ sealed class Bridge
     readonly LightingService _lighting;
     readonly Programs _programs;
     readonly Preview _preview = new();
+    readonly KeyPresses _presses = new();
     int _running;
     bool _dirty;
     long? _askedAt;
@@ -54,9 +55,24 @@ sealed class Bridge
         // Llega desde el hilo de la luz en vivo. Al cerrar, la ventana puede no estar ya.
         _lighting.LiveChanged += (state, reason) =>
         {
-            try { _window.BeginInvoke(() => Notify("vivo", new { estado = state, motivo = reason })); }
+            try { _window.BeginInvoke(() => { Listen(); Notify("vivo", new { estado = state, motivo = reason }); }); }
             catch (InvalidOperationException) { }
         };
+    }
+
+    /// <summary>Windows solo avisa de las teclas mientras en el teclado hay una luz que las sigue.</summary>
+    void Listen()
+    {
+        var follow = _lighting.LiveSource is MotionSource motion && MotionSource.FollowsKeys(motion.Options.Style);
+        if (!follow) _presses.Clear();
+        _window.ListenKeys(follow);
+    }
+
+    /// <summary>Una tecla del R82 HE se pulsó o se soltó. Solo cuenta su sitio.</summary>
+    public void KeyMoved(int slot, bool down)
+    {
+        if (down) _presses.Down(slot);
+        else _presses.Up(slot);
     }
 
     public void Notify(string name, object? data = null) => _post(JsonSerializer.Serialize(new { evento = name, datos = data }, Json));
@@ -204,9 +220,12 @@ sealed class Bridge
                 var source = Source(data);
                 _preview.Close(); // Windows solo deja copiar la pantalla una vez por aplicación.
                 // Si ya hay luz en vivo cambia lo que se dibuja, sin escribir nada en el teclado.
-                return Describe(await KeyboardAsync(() => _lighting.SwapLive(source) ? _lighting.Query() : _lighting.StartLive(source)));
+                var begun = Describe(await KeyboardAsync(() => _lighting.SwapLive(source) ? _lighting.Query() : _lighting.StartLive(source)));
+                Listen();
+                return begun;
             case "vivo.cambiar":
                 Adjust(_lighting.LiveSource, data);
+                Listen();
                 return null;
             case "vivo.detener":
                 return Describe(await KeyboardAsync(_lighting.StopLive));
@@ -268,6 +287,9 @@ sealed class Bridge
             case "vista.movimientos":
                 var look = Motion(data);
                 return await Task.Run(() => Enum.GetValues<MotionStyle>().Select(style => Sample(look with { Style = style })).ToArray());
+            case "vista.tecla":
+                _presses.Tap(data.GetProperty("tecla").GetInt32());
+                return null;
             case "vista.cerrar":
                 _preview.Close();
                 return null;
@@ -380,11 +402,11 @@ sealed class Bridge
 
     // Música, pantalla y movimiento.
 
-    static ILiveSource Source(JsonElement data, bool example = false) => data.GetProperty("tipo").GetString() switch
+    ILiveSource Source(JsonElement data, bool example = false) => data.GetProperty("tipo").GetString() switch
     {
         "musica" => new MusicSource(Music(data), example: example),
         "pantalla" => new ScreenSource(Screen(data)),
-        "movimiento" => new MotionSource(Motion(data)),
+        "movimiento" => new MotionSource(Motion(data), _presses, example),
         _ => throw new FormatException(),
     };
 
@@ -392,6 +414,7 @@ sealed class Bridge
         data.GetProperty("estilo").GetString() switch
         {
             "barras" => MusicStyle.Bars, "espejo" => MusicStyle.Mirror, "filas" => MusicStyle.Rows, "golpe" => MusicStyle.Beat,
+            "montana" => MusicStyle.Mountain, "eco" => MusicStyle.Echo, "medidor" => MusicStyle.Meter, "colores" => MusicStyle.Colors,
             _ => throw new FormatException(),
         },
         data.GetProperty("color") is { ValueKind: not JsonValueKind.Null } color ? Bytes(Rgb(color)) : null,
@@ -402,7 +425,12 @@ sealed class Bridge
         data.GetProperty("pantalla").GetString(),
         data.GetProperty("viveza").GetDouble(), data.GetProperty("suavidad").GetDouble(), data.GetProperty("brillo").GetDouble());
 
-    static readonly string[] MotionNames = ["mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "ola", "llamas", "escaner", "gotas", "cortina", "rombo", "carrera"];
+    static readonly string[] MotionNames =
+    [
+        "mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "amanecer", "colores",
+        "ola", "llamas", "escaner", "gotas", "marea", "domino", "colinas", "hueco", "saltos", "onda",
+        "cortina", "rombo", "reloj", "tambor", "explosion", "carrera", "escalera", "combo",
+    ];
 
     static MotionOptions Motion(JsonElement data) => new(
         Array.IndexOf(MotionNames, data.GetProperty("estilo").GetString()) is >= 0 and var style ? (MotionStyle)style : throw new FormatException(),
@@ -418,12 +446,12 @@ sealed class Bridge
         byte[] Paint(double time)
         {
             var colors = new byte[KeyColors.Length];
-            LivePicture.Paint(source.Mode, MotionSource.At(options, time), time, colors);
+            LivePicture.Paint(source.Mode, MotionSource.Still(options, time), time, colors);
             return colors;
         }
         return new
         {
-            id = MotionNames[(int)options.Style], colores = Paint(options.Style == MotionStyle.Diamond ? .7 : 1),
+            id = MotionNames[(int)options.Style], colores = Paint(options.Style switch { MotionStyle.Diamond => .7, MotionStyle.Domino => 3.1, MotionStyle.Drum => .22, MotionStyle.Tide => 2.4, MotionStyle.Stairs => 1.5, _ => 1 }),
             tira = MotionSource.IsFigure(options.Style) ? null
                 : Enumerable.Range(0, Steps).SelectMany(n => Paint(MotionSource.Cycle(options) * n / Steps)[..3]).ToArray(),
         };

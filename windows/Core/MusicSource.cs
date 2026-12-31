@@ -10,6 +10,14 @@ public enum MusicStyle
     Rows,
     /// <summary>Todo el teclado se abre desde el centro con cada golpe.</summary>
     Beat,
+    /// <summary>Columnas iguales a los dos lados: los graves en el centro y los agudos en las puntas.</summary>
+    Mountain,
+    /// <summary>El sonido sale del centro y viaja hacia los lados.</summary>
+    Echo,
+    /// <summary>Todas las filas a la vez, de izquierda a derecha, según el volumen.</summary>
+    Meter,
+    /// <summary>Todo el teclado cambia de color con cada golpe y brilla con el volumen.</summary>
+    Colors,
 }
 
 /// <param name="Color">Cantidad de luz roja, verde y azul, o null para arcoíris.</param>
@@ -40,7 +48,14 @@ public sealed class MusicSource : ILiveSource
     IAudioInput? _input;
     MusicAnalyzer? _analyzer;
     MusicAnalyzer? _exampleAnalyzer;
-    double _last = -1, _retry, _heard;
+    readonly double[] _past = new double[Protocol.BandCount / 2];
+    double _last = -1, _retry, _heard, _moved, _glow, _turned = double.NegativeInfinity;
+    int _beats, _turn;
+
+    /// <summary>Los colores por los que pasa el estilo que cambia con cada golpe, en cantidad de luz.</summary>
+    static readonly byte[][] Turns = [[255, 0, 0], [255, 90, 0], [255, 200, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255], [200, 0, 255], [255, 0, 90]];
+    /// <summary>Como mucho, tres cambios por segundo en todo el teclado.</summary>
+    const double TurnPause = .36;
 
     public MusicSource(MusicOptions options, Func<IAudioInput>? open = null, bool example = false) =>
         (_scene, _open, _example) = (Check(options), open ?? (() => new SystemAudio()), example);
@@ -53,8 +68,8 @@ public sealed class MusicSource : ILiveSource
     {
         if (!Enum.IsDefined(options.Style) || options.Sensitivity is not (>= .25 and <= 4) || options.Brightness is < 1 or > 4)
             throw new ArgumentException("Opciones de música incorrectas.");
-        var layout = options.Style switch { MusicStyle.Bars => 0, MusicStyle.Rows => 2, _ => 1 };
-        return new(options, Protocol.MusicMode(layout, options.Brightness, options.Color));
+        var layout = options.Style switch { MusicStyle.Bars or MusicStyle.Mountain or MusicStyle.Echo => 0, MusicStyle.Rows or MusicStyle.Meter => 2, _ => 1 };
+        return new(options, options.Style == MusicStyle.Colors ? Protocol.ScreenMode : Protocol.MusicMode(layout, options.Brightness, options.Color));
     }
 
     public string? Problem { get; private set; }
@@ -74,9 +89,39 @@ public sealed class MusicSource : ILiveSource
             _exampleAnalyzer.Update(elapsed);
             analyzer = _exampleAnalyzer;
         }
+        if (_scene.Options.Style == MusicStyle.Colors) return ColorOf(analyzer, _scene.Options, seconds, elapsed);
         Array.Clear(_bands);
+        if (_scene.Options.Style == MusicStyle.Echo) Remember(analyzer, _scene.Options, elapsed);
         if (analyzer is not null) Fill(analyzer, _scene.Options);
         return Protocol.Bands(_bands);
+    }
+
+    /// <summary>Cuánto suena ahora. Los golpes llegan hasta arriba y una nota seguida se queda a medias.</summary>
+    static double Loudness(MusicAnalyzer analyzer) => Math.Max(analyzer.Pulse, 1.2 * analyzer.Volume);
+
+    byte[] ColorOf(MusicAnalyzer? analyzer, MusicOptions options, double seconds, double elapsed)
+    {
+        if (analyzer is null) return Protocol.ScreenColor(0, 0, 0);
+        if (analyzer.Beats != _beats && seconds - _turned >= TurnPause) (_turn, _turned) = (_turn + 1, seconds);
+        _beats = analyzer.Beats;
+        // La luz sube y baja despacio: el golpe se nota en el color, no en un destello.
+        var level = Math.Min(1, Loudness(analyzer) * options.Sensitivity * Gain);
+        _glow += (level - _glow) * Math.Min(1, elapsed / .25);
+        var color = options.Color ?? Turns[_turn % Turns.Length];
+        var light = (.12 + .88 * _glow) * (options.Color is null || _turn % 2 == 0 ? 1 : .45) * options.Brightness / Effect.MaxLevel * (analyzer.Quiet > 1.5 ? 0 : 1);
+        return Protocol.ScreenColor((byte)(color[0] * light), (byte)(color[1] * light), (byte)(color[2] * light));
+    }
+
+    /// <summary>Lo que sonó hace poco, para que viaje hacia los lados.</summary>
+    void Remember(MusicAnalyzer? analyzer, MusicOptions options, double elapsed)
+    {
+        const double Step = .05;
+        for (_moved = Math.Min(_moved + elapsed, 4 * Step); _moved >= Step; _moved -= Step)
+        {
+            Array.Copy(_past, 0, _past, 1, _past.Length - 1);
+            _past[0] = 0;
+        }
+        if (analyzer is not null) _past[0] = Math.Max(_past[0], Math.Min(1, Math.Max(analyzer.Pulse, .8 * analyzer.Volume) * options.Sensitivity * Gain));
     }
 
     void Listen(double seconds, double elapsed)
@@ -113,13 +158,24 @@ public sealed class MusicSource : ILiveSource
             for (var band = 0; band < _bands.Length; band++) _bands[band] = (byte)Steps(analyzer.Levels[band], Protocol.BandMax);
             return;
         }
+        if (options.Style is MusicStyle.Mountain or MusicStyle.Echo)
+        {
+            for (var column = 0; column < _bands.Length; column++)
+            {
+                var side = column < 8 ? 7 - column : column - 8;
+                _bands[column] = options.Style == MusicStyle.Echo ? (byte)Math.Round(_past[side] * (1 - side * .06) * Protocol.BandMax)
+                    : (byte)Steps(Math.Max(analyzer.Levels[side * 2], analyzer.Levels[side * 2 + 1]), Protocol.BandMax);
+            }
+            return;
+        }
         // En los demás, el largo de cada fila es la suma de dos alturas seguidas. Cada fila sigue unos tonos, con los graves abajo.
-        var most = options.Style == MusicStyle.Rows ? LongestRow : HalfRow;
+        var most = options.Style is MusicStyle.Rows or MusicStyle.Meter ? LongestRow : HalfRow;
         for (var row = 0; row < KeyMap.Rows; row++)
         {
             var fromBottom = KeyMap.Rows - 1 - row;
             var level = Math.Max(analyzer.Pulse, .35 * analyzer.Volume);
-            if (options.Style != MusicStyle.Beat)
+            if (options.Style == MusicStyle.Meter) level = Loudness(analyzer);
+            else if (options.Style != MusicStyle.Beat)
             {
                 level = 0;
                 foreach (var tone in analyzer.Levels[(fromBottom * MusicAnalyzer.BandCount / KeyMap.Rows)..((fromBottom + 1) * MusicAnalyzer.BandCount / KeyMap.Rows)])

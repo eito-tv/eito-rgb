@@ -42,7 +42,7 @@ To look around without a keyboard, run it with `--simulador`.
 </tr>
 <tr>
 <td><img src="docs/img/disenos.webp" alt="Per-key colour editor"><p align="center"><b>Designs.</b> Brush, gradients and one-click zones, stored in the keyboard as a still picture</p></td>
-<td><img src="docs/img/movimiento.webp" alt="Live lighting with a flames effect"><p align="center"><b>Motion.</b> Thirteen live lights with your colours. It can also follow your music or your screen</p></td>
+<td><img src="docs/img/movimiento.webp" alt="Live lighting with a flames effect"><p align="center"><b>Motion.</b> Twenty-six live lights with your colours; six react to your typing. It can also follow your music or your screen</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/macros.webp" alt="Recording a macro"><p align="center"><b>Macros.</b> Press Record, type, done. The drawing shows the order</p></td>
@@ -53,6 +53,7 @@ To look around without a keyboard, run it with `--simulador`.
 ## It looks after your keyboard
 
 - Picking or painting sends nothing to the keyboard, and saving always asks you first.
+- Six lights react to your typing. Only while one is on, the app looks at which R82 HE key you press to move the light, and forgets it within seconds. Nothing is stored or sent.
 - Before the first change it copies the current state to your PC, and one button brings it back.
 - It reads the keyboard again after writing. If something does not match it tells you and does not retry.
 - It never touches the firmware or the calibration. The app only knows a closed list of commands.

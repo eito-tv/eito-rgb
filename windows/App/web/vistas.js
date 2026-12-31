@@ -46,7 +46,11 @@ const musicStyles=[
   {id:'barras',name:'Barras',text:'Suben desde abajo: graves a la izquierda, agudos a la derecha.'},
   {id:'espejo',name:'Espejo',text:'Cada fila se abre desde el centro. Los graves van abajo.'},
   {id:'filas',name:'Filas',text:'Cada fila es un tono y se llena de izquierda a derecha.'},
-  {id:'golpe',name:'Golpe',text:'Todo el teclado se abre desde el centro con cada golpe.'}
+  {id:'golpe',name:'Golpe',text:'Todo el teclado se abre desde el centro con cada golpe.'},
+  {id:'montana',name:'Montaña',text:'Los graves suben en el centro y los agudos, en las puntas.'},
+  {id:'eco',name:'Eco',text:'Cada golpe sale del centro y viaja hacia los lados.'},
+  {id:'medidor',name:'Medidor',text:'Se llena de izquierda a derecha, según lo fuerte que suena.'},
+  {id:'colores',name:'Color por golpe',text:'Todo el teclado cambia de color con cada golpe.'}
 ];
 const screenStyles=[
   {id:'destaca',name:'Color que destaca',text:'Todo el teclado toma el color más vivo de la pantalla.'},
@@ -59,11 +63,12 @@ const blend=(colors,at)=>{
 // Ejemplo quieto para las miniaturas y la pausa, con el mismo dibujo que hace el teclado (LivePicture.cs).
 function musicSample(style){
   const {arcoiris,color:own,brillo}=prefs.musica,base=arcoiris?null:rgb(toLight(own)).map(v=>v/255),out=new Uint8Array(240);
-  const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5]}[style];
+  const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5],medidor:[10,10,10,10,10,10]}[style];
+  const columns={barras:heights,montana:[1,1,2,3,3,5,5,6,6,5,5,3,3,2,1,1],eco:[1,3,2,1,4,5,3,6,6,3,5,4,1,2,3,1]}[style];
   items.forEach((k,i)=>{
-    const side=style==='barras'||style==='filas'?k.col:Math.max(7-k.col,k.col-8);
-    if(style==='barras'?heights[k.col]<6-k.row:side>=lengths[k.row])return;
-    (base??wheel(-21*side)).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
+    const side=columns||['filas','medidor','colores'].includes(style)?k.col:Math.max(7-k.col,k.col-8);
+    if(style!=='colores'&&(columns?columns[k.col]<6-k.row:side>=lengths[k.row]))return;
+    (base??(style==='colores'?[1,.3,0]:wheel(-21*side))).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
   });
   return out;
 }
@@ -71,7 +76,7 @@ const screenSample=style=>{const c=rgb(style==='destaca'?'#ff8a2a':'#7f9a86');re
 
 const thumb=(leds,width=64)=>{const c=document.createElement('canvas');drawLeds(c,leds,width);return c};
 const effectSettings=effect=>({brillo:4,opcion:0,velocidad:2,color:effect.color!==false&&!prefs.efecto.arcoiris?prefs.efecto.color:null});
-const slotName=n=>'Patrón '+(n+1);
+const slotName=n=>'Foto '+(n+1);
 const pictures=()=>kb.imagenes?.map(decode);
 
 // Cada pestaña dice qué hay en la lista, qué se explica y qué se envía si se pone en vivo.
@@ -108,12 +113,12 @@ const view=()=>views[tab];
 const itemName=()=>view().title?.()??view().items().flatMap(([,list])=>list).find(i=>i.id===view().current()).name;
 function slotNote(n){
   const all=pictures();
-  return !all?'':n===0?'Protegido':shownSlot()===n?'Se ve ahora':isDark(all[n])?'Vacío':'Con una imagen';
+  return !all?'':n===0?'No se cambia':shownSlot()===n?'Se ve ahora':isDark(all[n])?'Vacía':'Guardada';
 }
 function slotText(n){
   const all=pictures();
   if(!all)return 'Conecta el teclado para ver lo que tiene guardado.';
-  return isDark(all[n])?'Está vacío.':shownSlot()===n?'Es la imagen que muestra ahora tu teclado.':'Está guardada en tu teclado.';
+  return isDark(all[n])?'Está vacía.':shownSlot()===n?'Es la que se ve ahora en tu teclado.':'Está guardada en tu teclado.';
 }
 
 // Dibujo del tablero en estas pestañas.
@@ -164,10 +169,10 @@ function tellNote(seen={}){
   if(inKeys()){$('note').textContent=keysNote();return}
   const still=tab==='memoria'||(tab==='efectos'&&prefs.efecto.id===1);
   $('play').disabled=still;
-  $('note').textContent=!playing&&!still?'En pausa: pulsa Reanudar para verlo moverse.':tab==='efectos'?(effectOf(prefs.efecto.id).reactive?'Pulsa una tecla del dibujo para probarlo. ':'')+'Así se mueve en tu teclado. En los efectos al azar, las teclas no coinciden una por una.':
-    tab==='movimiento'?(motionNow().figure?'Así se mueve en tu teclado.':'Así se mueve en tu teclado: todas las teclas cambian juntas.'):
-    tab==='memoria'?'El teclado guarda cinco imágenes de colores fijos.':
-    seen.problema??(tab==='musica'&&seen.silencio?(live?.tab==='musica'?'Ahora no suena nada: el teclado espera a oscuras.':'Ahora no suena nada: ves un ritmo de ejemplo.'):'');
+  $('note').textContent=!playing&&!still?'En pausa. Pulsa Reanudar para verlo moverse.':tab==='efectos'?effectOf(prefs.efecto.id).reactive?'Pulsa teclas del dibujo para probarlo.':'Así se verá en tu teclado.':
+    tab==='movimiento'?(motionNow().typing?'Pulsa teclas del dibujo para probarlo. Puesto en tu teclado, sigue lo que escribes de verdad.':'Así se verá en tu teclado.'):
+    tab==='memoria'?'Aquí caben cinco fotos de colores.':
+    seen.problema??(tab==='musica'&&seen.silencio?(live?.tab==='musica'?'No suena nada: el teclado espera apagado.':'No suena nada: esto es un ejemplo.'):'');
 }
 
 function renderList(){
@@ -223,14 +228,14 @@ function showMemory(){
   const all=pictures(),n=memorySlot,ready=kb.conexion==='ready'&&all;
   $('memTitle').textContent=slotName(n);
   $('memText').textContent=!all?'Conecta el teclado y pulsa Comprobar.':
-    n===0?'Es el patrón de tu configuración. EITO RGB lo muestra y lo copia al editor, pero nunca escribe en él.':
-    isDark(all[n])?'Está libre. Puedes guardar aquí uno de tus diseños.':'Puedes mostrarlo, copiarlo al editor o guardar un diseño en su lugar. Lo que había se copia antes en este PC.';
+    n===0?'Es la foto que ya traía tu teclado. La puedes ver y copiar, pero la app nunca la cambia.':
+    isDark(all[n])?'Está libre. Guarda aquí uno de tus diseños.':'Puedes mostrarla, retocarla o guardar otro diseño en su lugar.';
   $('memEdit').disabled=!ready||isDark(all[n]);
   $('memStore').disabled=!ready||n===0;
   const b=kb.respaldo;
-  $('memBackup').textContent=!b?'EITO RGB no ha cambiado nada en este teclado, así que no hay nada que recuperar.':
-    'Luz de antes: '+modeName(b.modo)+'. '+b.patrones.map(p=>slotName(p.patron)+': '+(isDark(decode(p.antes))?'vacío':'con otra imagen')).concat('').join('. ')+
-    'Se copió el '+new Date(b.fecha).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+'.';
+  $('memBackup').textContent=!b?'La app todavía no ha cambiado las luces, así que no hay nada que recuperar.':
+    'Luz de antes: '+modeName(b.modo)+'. '+b.patrones.map(p=>slotName(p.patron)+': '+(isDark(decode(p.antes))?'vacía':'con otra foto')).concat('').join('. ')+
+    'Copia del '+new Date(b.fecha).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+'.';
 }
 
 // Algo cambió en la pestaña: lista, controles, tablero, y el teclado si lo está mostrando en vivo.
@@ -239,7 +244,7 @@ function changed(){
   $('viewTitle').textContent=itemName();$('viewText').textContent=view().text();
   $('play').textContent=playing?'Pausar':'Reanudar';
   keysDirty=Object.values(drafts).some(d=>d.size);tellDirty();
-  board.inert=tab==='perfiles'||!inKeys()&&!(tab==='efectos'&&effectOf(prefs.efecto.id).reactive);
+  board.inert=tab==='perfiles'||!inKeys()&&!(tab==='efectos'&&effectOf(prefs.efecto.id).reactive)&&!(tab==='movimiento'&&motionNow().typing);
   tellNote();restartBoard();keepPrefs();pushLive();showKeyboard();
 }
 function openTab(name){
@@ -281,6 +286,7 @@ board.addEventListener('click',e=>{
   e.stopPropagation();
   const k=items.find(k=>k.b===e.target);if(!k)return;
   if(inKeys())toggleKey(k);else if(tab==='efectos')press(k);
+  else if(tab==='movimiento')call('vista.tecla',{tecla:k.slot}).catch(()=>{});
 },true);
 
 // Controles: cada uno cambia un valor y vuelve a dibujar.

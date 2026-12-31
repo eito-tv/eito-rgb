@@ -8,7 +8,7 @@ const showsProfile=()=>Boolean(keys)&&profileNow()===keys.perfil;
 views.perfiles={
   list:'Perfiles',items:()=>[['',[1,2,3,4].map(n=>({id:n,name:profileName(n),note:n===kb.perfil?'Se usa ahora':prefs.perfiles[n-1]?'Perfil '+n:''}))]],
   current:profileNow,choose:id=>{profileChoice=id},
-  title:()=>profileName(profileNow()),text:()=>'Cuatro juegos de teclas dentro del teclado: uno para jugar, otro para escribir, otro para editar.'
+  title:()=>profileName(profileNow()),text:()=>'Uno para jugar, otro para escribir, otro para editar.'
 };
 const rates=[[8000,'La más rápida que admite tu teclado.'],[4000,'Muy rápida.'],[2000,'Rápida.'],[1000,'La habitual para jugar. Va bien en todo.'],[500,'Para juegos o programas antiguos que fallan con más.'],
   [250,'Solo si algo falla con 500.'],[125,'La de un teclado de oficina.']];
@@ -18,7 +18,7 @@ function showProfile(){
   if(document.activeElement!==$('peName'))$('peName').value=prefs.perfiles[n-1];
   $('peName').placeholder='Perfil '+n;
   $('peRate').disabled=!keys;$('peRate').value=rate??'';
-  $('peRateText').textContent=!keys?'Conecta el teclado para verla.':rates.find(r=>r[0]===rate)[1]+' Cada pulsación llega en '+(1000/rate).toLocaleString('es',{maximumFractionDigits:3})+' ms como mucho.'+(first&&first!==rate?' Antes tenías '+first+'.':'');
+  $('peRateText').textContent=!keys?'Conecta el teclado para verla.':rates.find(r=>r[0]===rate)[1]+''+(first&&first!==rate?' Antes tenías '+first+'.':'');
   $('peRateSave').disabled=!keys||rate===keys.frecuencia||Boolean(working)||checking;
 }
 $('peName').oninput=()=>{prefs.perfiles[profileNow()-1]=$('peName').value.trim().slice(0,24);renderList();changed()};
@@ -26,7 +26,7 @@ $('peRate').onchange=()=>{const n=Number($('peRate').value);rateChoice=n===keys.
 $('peRateSave').onclick=async e=>{
   if(!e.isTrusted||working||checking)return;
   const veces=rateChoice;
-  if(await sendKeys('Cambiando la frecuencia','teclado.frecuencia',{veces},'Listo: '+veces+' veces por segundo.')){rateChoice=null;changed()}
+  if(await sendKeys('Cambiando la rapidez','teclado.frecuencia',{veces},'Listo: '+veces+' veces por segundo.')){rateChoice=null;changed()}
 };
 // Pasa a otro perfil. Lo que no se guardó era para el de ahora.
 async function useProfile(){
@@ -36,5 +36,5 @@ async function useProfile(){
   if(kb.perfil!==n)return;
   forgetDrafts();keys=null;lastProfile=n;profileChoice=null;renderList();changed();
   await loadKeys();
-  say('Ya usas '+profileTitle(n)+'. Cambia sus teclas en Pulsación y Teclas.'+(wasLive?' La luz en vivo se detuvo.':''));
+  say('Ya usas '+profileTitle(n)+'. Cambia sus teclas en Pulsación y Teclas.'+(wasLive?' La luz en movimiento se detuvo.':''));
 }

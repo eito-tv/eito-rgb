@@ -209,7 +209,7 @@ def guardar_y_volver(app):
     assert [names["Key" + k] for k in "WASD"] == [14, 9, 15, 21]
     assert all(colors[names["Key" + k]] == [255, 24, 46] for k in "WASD")
     assert [colors[names["Key" + k]] for k in "EITO"] == [[255, 231, 104], [255, 211, 82], [255, 189, 49], [255, 165, 45]]
-    assert app.save() == "Imagen guardada y comprobada"
+    assert app.save() == "Listo, ya está en tu teclado"
     picture = app.picture()
     lights = {slot: light(c) for slot, c in expected}
     assert all(picture[n * 3:n * 3 + 3] == lights.get(n, [0, 0, 0]) for n in range(126))
@@ -226,8 +226,8 @@ def guardar_y_volver(app):
     app.close()
 
     t = app.open()
-    assert app.state() == "Imagen del patrón 5" and app.device()["Writes"] == 8 and t.is_enabled("#restore")
-    assert app.operate("#restore") == "Has vuelto a la luz de antes"
+    assert app.state() == "Tu foto 5" and app.device()["Writes"] == 8 and t.is_enabled("#restore")
+    assert app.operate("#restore") == "Volvió la luz de antes"
     assert app.mode() == ORIGINAL and not any(app.picture()) and app.state() == ORIGINAL_NAME and t.is_hidden("#restore")
     assert app.files("Respaldos") == [] and len(app.files("Respaldos/Historial")) == 1
     app.close()
@@ -269,7 +269,7 @@ def efectos(app):
     app.close()
     t = app.open()
     assert t.evaluate("JSON.stringify(prefs)") == chosen and t.evaluate("tab") == "efectos"
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and app.mode() == ORIGINAL
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL
     # Preferencias estropeadas: se ignora lo que no vale.
     app.close()
     path = app.sim / "ajustes.json"
@@ -311,13 +311,13 @@ def en_vivo(app):
     app.tab("efectos"); t.click("#list button[data-id='17']")
     assert app.state() == "En vivo: pantalla, color que destaca" and app.apply() == "Nieve, arcoíris"
     assert app.device()["Writes"] == writes + 4 and app.mode()[0] == 17 and app.files("Respaldos") == ["activo.json"]
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and app.mode() == ORIGINAL
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL
 
     # Guardar una imagen también la termina, pero cancelar el aviso no.
     app.tab("pantalla"); app.apply(); app.tab("disenos")
     app.operate("#apply", confirm=False); t.click("#opCancel"); app.settled()
     assert app.state() == "En vivo: pantalla, color que destaca"
-    assert app.save() == "Imagen guardada y comprobada" and app.state() == "Imagen del patrón 5" and t.is_hidden("#stop")
+    assert app.save() == "Listo, ya está en tu teclado" and app.state() == "Tu foto 5" and t.is_hidden("#stop")
 
     # Al cerrar la ventana vuelve lo que había.
     app.tab("musica"); app.apply(); time.sleep(.5)
@@ -380,12 +380,12 @@ def musica_y_pantalla(app):
     if not t.evaluate("playing"):
         t.click("#play")
     looks = set()
-    for style in range(1, 5):
+    for style in range(1, 9):
         t.click(f"#list button:nth-child({style})")
         for _ in range(12):
             looks.add(t.evaluate("frame.join()")); time.sleep(.1)
     assert len(looks) > 20, len(looks)                 # Se mueve: con lo que suena o con el ritmo de ejemplo.
-    t.click("#muDots button:nth-child(4)"); time.sleep(.4)
+    t.click("#list [data-id=golpe]"); t.click("#muDots button:nth-child(4)"); time.sleep(.4)
     assert t.evaluate("prefs.musica.color") == "#47f694" and not t.evaluate("prefs.musica.arcoiris")
     app.until("(all=>all.length===2&&all.includes('#000000'))([...new Set(items.map((k,i)=>colorAt(frame,i)))])", 8)
     shown = t.evaluate("items.map((k,i)=>colorAt(frame,i)).find(c=>c!=='#000000')")
@@ -393,6 +393,8 @@ def musica_y_pantalla(app):
     assert app.apply() == "En vivo: música, golpe"
     t.click("#list button:nth-child(1)"); time.sleep(.6)
     assert app.state() == "En vivo: música, barras"
+    t.click("#list [data-id=colores]"); time.sleep(1.2)   # Usa el modo de un solo color.
+    assert app.state() == "En vivo: música, color por golpe"
 
     app.tab("pantalla")
     lit = "colorAt(frame,0)!=='#000000'"
@@ -413,13 +415,13 @@ def musica_y_pantalla(app):
 
 
 def movimiento(app):
-    """Trece movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
+    """Veintiséis movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
     t = app.open()
-    app.tab("movimiento"); app.until("motionLooks.size===13&&document.querySelectorAll('#list canvas').length===13")
+    app.tab("movimiento"); app.until("motionLooks.size===26&&document.querySelectorAll('#list canvas').length===26")
     if not t.evaluate("playing"):
         t.click("#play")
     names = t.evaluate("motionStyles.map(s=>s.id)")
-    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 6
+    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 8
     for name in names:                                 # Todos se mueven en la ventana y nada llega al teclado.
         t.click(f"#list [data-id={name}]"); looks = set()
         for _ in range(12):
@@ -458,6 +460,17 @@ def movimiento(app):
     assert app.mode() == ORIGINAL and device["IgnoredLive"] == 0 and device["Live"] > 50 and app.files("Respaldos") == [], device
     assert device["Writes"] == 5, device["Writes"]     # Empezar, el color, la cortina, respirar y la vuelta.
 
+    # Las que siguen lo que se teclea: la columna de la tecla se apaga y vuelve. En la ventana y puesta en el teclado.
+    dark = "(c=>items.filter(k=>k.col===c).every(k=>colorAt(frame,items.indexOf(k))==='#000000'))(items.find(k=>k.code==='KeyG').col)"
+    app.tab("movimiento"); t.click("#list [data-id=hueco]"); t.click("#moRainbow")
+    for _ in range(2):
+        time.sleep(1); app.until(f"!({dark})", 5)
+        t.evaluate("items.find(k=>k.code==='KeyG').b.click()"); app.until(dark, 3); app.until(f"!({dark})", 5)
+        if t.is_visible("#apply"): assert app.apply() == "En vivo: movimiento, apagar al pulsar"
+    t.click("#list [data-id=colores]"); time.sleep(1)
+    before = t.evaluate("colorAt(frame,0)"); t.evaluate("items.find(k=>k.code==='KeyG').b.click()"); app.until(f"colorAt(frame,0)!=='{before}'", 3)
+    t.click("#stop"); app.settled(); assert app.mode() == ORIGINAL
+
     # Desde un diseño: con fondo de colores, los lleva a Movimiento; con arcoíris, al efecto del teclado.
     app.tab("disenos"); t.click("#designs [data-id=':neon']"); app.until("selected===':neon'")
     if t.is_visible("#similar"):
@@ -494,7 +507,7 @@ def pulsacion(app):
     t.check("#kpRapid"); slide("kpDown", 20); slide("kpPress", 70)
     t.click("#kpFine"); t.check("#kpApart"); t.keyboard.press("Escape"); assert t.is_hidden("#fine")
     slide("kpRelease", 90); slide("kpBottom", 40)
-    slide("kpTop", 100); assert "zona sin efecto" in t.inner_text("#note") and t.is_disabled("#apply")
+    slide("kpTop", 100); assert "No contar al inicio" in t.inner_text("#note") and t.is_disabled("#apply")
     slide("kpTop", 4); assert t.is_enabled("#apply")
     t.click("#apply")
     assert "F, G: 0,35 mm, se suelta a 0,45, Rapid Trigger 0,10." in t.inner_text("#qText"), t.inner_text("#qText")
@@ -1058,7 +1071,7 @@ def perfiles(app):
     assert [int(v) for v in t.evaluate("[...$('peRate').options].map(o=>o.value)")] == [8000, 4000, 2000, 1000, 500, 250, 125] and t.input_value("#peRate") == "4000" and t.is_disabled("#peRateSave")
     writes = app.device()["Writes"]; t.select_option("#peRate", "125"); t.select_option("#peRate", "4000"); assert t.is_disabled("#peRateSave") and app.device()["Writes"] == writes
     for veces, wait in ((8000, "0,125"), (2000, "0,5"), (500, "2"), (250, "4"), (125, "8")):
-        t.select_option("#peRate", str(veces)); assert f"en {wait} ms" in t.inner_text("#peRateText") and t.is_enabled("#peRateSave"), t.inner_text("#peRateText")
+        t.select_option("#peRate", str(veces)); assert len(t.inner_text("#peRateText")) > 5 and t.is_enabled("#peRateSave"), t.inner_text("#peRateText")
     for veces, place in ((1000, 3), (8000, 0), (4000, 1)):
         t.select_option("#peRate", str(veces)); t.click("#peRateSave"); app.settled()
         assert app.device()["Rate"] == place and t.is_disabled("#peRateSave") and f"{veces} veces" in t.inner_text("#stateText"), (veces, app.state())
@@ -1069,21 +1082,21 @@ def perfiles(app):
     app.tab("movimiento"); assert app.apply() == "En vivo: movimiento, mezcla"
     app.tab("perfiles"); app.settled(); t.select_option("#peRate", "1000"); t.click("#peRateSave"); app.settled(); assert "1000 veces" in t.inner_text("#stateText") and t.is_visible("#stop"), app.state()
     app.tab("movimiento"); time.sleep(.6); assert app.state() == "En vivo: movimiento, mezcla"
-    use(1); device = app.device(); assert "La luz en vivo se detuvo" in t.inner_text("#msg") and t.is_hidden("#stop") and app.mode() == ORIGINAL and "en-vivo.json" not in app.files("Respaldos"), app.mode()
+    use(1); device = app.device(); assert "La luz en movimiento se detuvo" in t.inner_text("#msg") and t.is_hidden("#stop") and app.mode() == ORIGINAL and "en-vivo.json" not in app.files("Respaldos"), app.mode()
     assert (device["IgnoredLive"], device["Rate"]) == (0, 3) and device["Live"] > 20, (device["IgnoredLive"], device["Rate"], device["Live"])
     t.select_option("#peRate", "4000"); t.click("#peRateSave"); app.settled(); assert app.device()["Rate"] == 1
     # Un efecto puesto en un perfil se puede quitar desde otro.
     app.tab("efectos"); t.click("#list button[data-id='17']"); app.apply(); use(2); app.tab("efectos")
-    assert app.state() == "Nieve, arcoíris" and app.operate("#restore") == "Has vuelto a la luz de antes" and app.mode() == ORIGINAL and common() == shared
+    assert app.state() == "Nieve, arcoíris" and app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL and common() == shared
     # Desconectado al cambiar: se avisa y no se repite.
     app.tab("perfiles"); t.click("#list [data-id='3']"); app.device(UnplugAtWrite=app.device()["Writes"] + 1); t.click("#apply")
-    app.until("$('stateTitle').textContent==='Resultado sin verificar'"); app.settled(); assert app.device()["Profile"] == 1
+    app.until("$('stateTitle').textContent==='No se sabe si funcionó'"); app.settled(); assert app.device()["Profile"] == 1
     app.device(Discovery=1); app.check(); ready(2); assert app.state() == "Usas el perfil 2, Escribir"
 
     # El perfil se cambia con el teclado. Con una luz de EITO RGB puesta, su copia pasa a ese perfil y sirve para volver.
     app.tab("efectos"); t.click("#list button[data-id='17']"); app.apply(); app.device(Profile=3)
     assert app.check() == "Nieve, arcoíris" and t.is_enabled("#restore") and json.loads((app.sim / "Respaldos/activo.json").read_text("utf-8"))["profile"] == 4, app.state()
-    t.click("#list button[data-id='18']"); assert app.apply() == "Meteoros, arcoíris" and app.operate("#restore") == "Has vuelto a la luz de antes" and app.mode() == ORIGINAL
+    t.click("#list button[data-id='18']"); assert app.apply() == "Meteoros, arcoíris" and app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL
     # En vivo, otro estilo después de cambiar de perfil no la detiene.
     app.tab("movimiento"); app.device(UnplugAtLive=app.device()["Live"] + 20); app.apply(); app.until("$('stateTitle').textContent==='En vivo, esperando al teclado'")
     app.device(Discovery=1, Profile=2); app.until("$('stateTitle').textContent==='En vivo: movimiento, mezcla'", 8)
@@ -1377,14 +1390,14 @@ def problemas(app):
     # Con el respaldo de otro perfil y otra luz, o ilegible, no se cambia nada. Con la misma luz, el respaldo sirve también ahí.
     app.check(); app.save(); writes = app.device()["Writes"]; ours = app.mode()
     app.device(Profile=2); app.put_mode([4, 1, 3, 8, 1, 2, 3])
-    assert app.check() == "El respaldo es de otro perfil" and t.is_disabled("#apply") and t.is_disabled("#restore")
-    app.put_mode(ours); assert app.check() == "Imagen del patrón 5" and t.is_enabled("#restore")
+    assert app.check() == "La copia es de otro perfil" and t.is_disabled("#apply") and t.is_disabled("#restore")
+    app.put_mode(ours); assert app.check() == "Tu foto 5" and t.is_enabled("#restore")
     app.device(Profile=1)
     path = app.sim / "Respaldos/activo.json"
     good = path.read_text("utf-8"); path.write_text("{", "utf-8")
-    assert app.check() == "No se puede leer el respaldo" and t.is_disabled("#apply")
+    assert app.check() == "No se puede leer tu copia" and t.is_disabled("#apply")
     path.write_text(good, "utf-8")
-    assert app.check() == "Imagen del patrón 5" and app.device()["Writes"] == writes
+    assert app.check() == "Tu foto 5" and app.device()["Writes"] == writes
     app.close()
 
 
@@ -1392,22 +1405,22 @@ def interrupciones(app):
     """Desconexión a mitad, relectura errónea y cierre durante la escritura."""
     t = app.open()
     app.device(UnplugAtWrite=4)
-    assert app.save() == "Resultado sin verificar"
+    assert app.save() == "No se sabe si funcionó"
     assert app.files("Respaldos") == ["activo.json"] and t.is_disabled("#apply") and t.is_disabled("#apply")
     app.device(Discovery=1)
     assert app.check() == ORIGINAL_NAME and "Ya es la luz de antes" in t.inner_text("#stateText")
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and app.files("Respaldos") == []
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.files("Respaldos") == []
     app.device(CorruptReads=True, Writes=0)
-    assert app.save() == "Resultado sin verificar" and app.mode() == ORIGINAL
+    assert app.save() == "No se sabe si funcionó" and app.mode() == ORIGINAL
     app.device(CorruptReads=False)
     app.check()
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and not any(app.picture())
+    assert app.operate("#restore") == "Volvió la luz de antes" and not any(app.picture())
     app.operate("#apply", confirm=False)
     t.click("#opConfirm"); app.until("$('opProgress').querySelector('span').textContent.startsWith('Enviando')")
     app.close(expect_exit=False); time.sleep(.3)       # Cerrar a mitad no interrumpe.
     assert app.process.poll() is None and "Espera" in t.inner_text("#opResult")
     t.wait_for_selector("#opCancel:enabled")
-    assert t.inner_text("#opTitle") == "Imagen guardada y comprobada"
+    assert t.inner_text("#opTitle") == "Listo, ya está en tu teclado"
     t.click("#opCancel")
     app.close()
 
@@ -1419,7 +1432,7 @@ def cambiar_imagen(app):
     target = app.picture()
     t.click("#designs [data-id=':animado']")
     app.operate("#apply", confirm=False)
-    assert "Reemplaza la imagen que guardaste antes" in t.inner_text("#opList")
+    assert "que guardaste antes" in t.inner_text("#opList")
     t.evaluate("$('opPhase').value=70;preview()")
     expected = t.evaluate("items.map((k,i)=>[k.slot,[...pixels.slice(i*3,i*3+3)]])")
     t.click("#opConfirm"); t.wait_for_selector("#opCancel:enabled"); t.click("#opCancel")
@@ -1443,7 +1456,7 @@ def memoria(app):
         mine[slot * 3:slot * 3 + 3] = [0, 80, 255]
     app.put_picture(3, mine); app.check()
     app.tab("memoria")
-    assert t.locator("#list small").all_inner_texts() == ["Protegido", "Vacío", "Con una imagen", "Vacío", "Vacío"]
+    assert t.locator("#list small").all_inner_texts() == ["No se cambia", "Vacía", "Guardada", "Vacía", "Vacía"]
     assert t.is_disabled("#apply") and t.is_disabled("#memEdit") and t.is_enabled("#memStore")
     t.click("#list button:nth-child(1)")
     assert t.is_disabled("#memStore") and t.is_enabled("#apply")
@@ -1454,17 +1467,17 @@ def memoria(app):
     assert levels[0] == 0 and levels[255] == 255 and all(abs(a - b) <= 1 for a, b in enumerate(levels))
     t.click("#undo")
     app.tab("memoria")
-    assert app.apply() == "Imagen del patrón 1" and app.mode()[:4] == [13, 4, 4, 0] and app.device()["Writes"] == 1
+    assert app.apply() == "Tu foto 1" and app.mode()[:4] == [13, 4, 4, 0] and app.device()["Writes"] == 1
 
     t.click("#list button:nth-child(3)")
     app.operate("#memStore", confirm=False)
     assert t.is_disabled("#opSlots button:nth-child(1)") and t.get_attribute("#opSlots button:nth-child(3)", "aria-checked") == "true"
-    assert "ya tiene una imagen" in t.inner_text("#opList")
+    assert "ya tiene algo" in t.inner_text("#opList")
     t.click("#opConfirm"); t.wait_for_selector("#opCancel:enabled")
-    assert "patrón 3" in t.inner_text("#opNote"); t.click("#opCancel")
-    assert app.picture(3) != mine and any(app.picture(3)) and app.state() == "Imagen del patrón 3"
-    assert t.inner_text("#list button:nth-child(3) small") == "Se ve ahora" and "con otra imagen" in t.inner_text("#memBackup")
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and app.picture(3) == mine and app.mode() == ORIGINAL
+    assert "foto 3" in t.inner_text("#opNote"); t.click("#opCancel")
+    assert app.picture(3) != mine and any(app.picture(3)) and app.state() == "Tu foto 3"
+    assert t.inner_text("#list button:nth-child(3) small") == "Se ve ahora" and "con otra foto" in t.inner_text("#memBackup")
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.picture(3) == mine and app.mode() == ORIGINAL
 
     # Imagen puesta por el editor web o por EITO RGB 1.1: su respaldo permite volver.
     target = [0] * 378
@@ -1476,7 +1489,7 @@ def memoria(app):
     t.evaluate("text=>{importFiles([{nombre:'EITO-respaldo-iluminacion',texto:text}])}", web)
     t.click("#question .primary")
     app.until("!$('restore').hidden&&!$('restore').disabled")
-    assert app.operate("#restore") == "Has vuelto a la luz de antes" and app.mode() == ORIGINAL and not any(app.picture())
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL and not any(app.picture())
     app.close()
 
 

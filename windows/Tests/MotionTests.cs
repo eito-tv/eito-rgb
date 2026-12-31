@@ -16,7 +16,7 @@ public sealed class MotionTests
         foreach (var colors in new Vector3[]?[] { null, [Red], [Red, Gold, White, Red] })
             foreach (var speed in new[] { 1, 10 })
             {
-                using var source = new MotionSource(new(style, colors, speed, 3));
+                using var source = new MotionSource(new(style, colors, speed, 3), example: true);
                 Assert.True(Protocol.ExpectsLive(source.Mode));
                 var seen = new HashSet<string>();
                 for (var n = 0; n < 1000; n++)
@@ -33,8 +33,8 @@ public sealed class MotionTests
     [Theory, MemberData(nameof(Styles))]
     public void Changing_the_speed_does_not_jump(MotionStyle style)
     {
-        using var steady = new MotionSource(Options(style));
-        using var changed = new MotionSource(Options(style));
+        using var steady = new MotionSource(Options(style), example: true);
+        using var changed = new MotionSource(Options(style), example: true);
         for (var n = 0; n < 500; n++) Assert.Equal(steady.Next(n * .02), changed.Next(n * .02));
         changed.Options = Options(style, speed: 10);
         var (before, after) = (steady.Next(10), changed.Next(10));
@@ -48,7 +48,7 @@ public sealed class MotionTests
         if (MotionSource.IsFigure(style)) return;
         foreach (var colors in new Vector3[][] { [White], [White, Vector3.Zero], [White, Vector3.Zero, White, Vector3.Zero] })
         {
-            using var source = new MotionSource(Options(style, colors, speed: 10));
+            using var source = new MotionSource(Options(style, colors, speed: 10), example: true);
             // Un destello son dos cambios seguidos, subir y bajar, de más de una décima de la luz.
             var turns = new List<double>();
             double extreme = 0;
@@ -61,7 +61,7 @@ public sealed class MotionTests
                 else continue;
                 if (turns.Count % 2 == (rising ? 1 : 0)) turns.Add(n * .02);
             }
-            Assert.True(turns.Count > 6);
+            if (style != MotionStyle.Dawn) Assert.True(turns.Count > 6); // El amanecer es demasiado lento para contar destellos.
             for (var n = 6; n < turns.Count; n++) Assert.True(turns[n] - turns[n - 6] >= 1, $"{style}: más de tres destellos en {turns[n] - turns[n - 6]:0.00} s");
         }
     }
@@ -99,6 +99,97 @@ public sealed class MotionTests
         Assert.All(Most(MotionStyle.Curtain)[..12], h => Assert.Equal(4, h));
         Assert.All(Most(MotionStyle.Diamond)[..12], h => Assert.Equal(4, h));
         Assert.All(Most(MotionStyle.Race)[..12], h => Assert.Equal(6, h));
+        Assert.All(Most(MotionStyle.Tide), h => Assert.Equal(6, h));
+        Assert.All(Most(MotionStyle.Domino), h => Assert.Equal(6, h));
+        Assert.All(Most(MotionStyle.Hills), h => Assert.InRange(h, 5, 6));
+        Assert.All(Most(MotionStyle.Hourglass)[..12], h => Assert.Equal(4, h));
+        Assert.All(Most(MotionStyle.Drum)[..12], h => Assert.InRange(h, 3, 4));
+        Assert.All(Most(MotionStyle.Stairs)[..12], h => Assert.InRange(h, 5, 6));
+    }
+
+    static int[] Heights(MotionSource source, double at) => [.. source.Next(at)[8..24].Select(b => (int)b)];
+
+    [Fact]
+    public void Lights_that_follow_the_keys_answer_where_you_type()
+    {
+        var now = 0.0;
+        var presses = new KeyPresses(() => now);
+        const int KeyA = 9, KeyL = 57; // Columnas 1 y 9.
+        using var hole = new MotionSource(Options(MotionStyle.Hole), presses);
+        using var jump = new MotionSource(Options(MotionStyle.Jump), presses);
+        using var burst = new MotionSource(Options(MotionStyle.Burst), presses);
+        using var combo = new MotionSource(Options(MotionStyle.Combo), presses);
+        Assert.All(Heights(hole, now), h => Assert.Equal(6, h));
+        Assert.All(Heights(jump, now), h => Assert.Equal(0, h));
+
+        presses.Down(KeyA);
+        presses.Down(KeyA); // Windows repite el aviso mientras se mantiene.
+        Assert.Equal(1, presses.Total);
+        var column = Assert.Single(presses.Recent()).Column;
+        now = 3; // Sigue pulsada: sigue apagada.
+        var (off, up) = (Heights(hole, now), Heights(jump, now));
+        Assert.Equal(0, off[column]);
+        Assert.Equal(6, off[column + 4]);
+        Assert.Equal(6, up[column]);
+        Assert.Equal(0, up[column + 4]);
+        var rows = Heights(burst, now);
+        Assert.Equal(8, rows[6] + rows[7]);
+        Assert.Equal(0, rows[0] + rows[1]);
+
+        presses.Up(KeyA);
+        now = 3.2;
+        Assert.InRange(Heights(hole, now)[column], 1, 5);
+        now = 4;
+        Assert.Equal(6, Heights(hole, now)[column]);
+        var before = Heights(combo, now)[0];
+        for (var n = 0; n < 10; n++) { presses.Tap(KeyL); now += .1; }
+        Assert.True(Heights(combo, now)[0] > before + 2);
+        now += 10;
+        Assert.Empty(presses.Recent()); // No queda nada de lo que se tecleó.
+        Assert.Equal(11, presses.Total);
+    }
+
+    [Fact]
+    public void Typing_fast_does_not_flash_the_whole_keyboard()
+    {
+        var now = 0.0;
+        var presses = new KeyPresses(() => now);
+        using var source = new MotionSource(Options(MotionStyle.Steps, [White, Vector3.Zero], speed: 10), presses);
+        var (changes, last) = (0, source.Next(0)[1] > 127);
+        for (var n = 1; n <= 1000; n++)
+        {
+            now = n * .02;
+            if (n % 4 == 0) presses.Tap(9); // Más de doce teclas por segundo.
+            var bright = source.Next(now)[1] > 127;
+            if (bright != last) (changes, last) = (changes + 1, bright);
+        }
+        Assert.InRange(changes, 20, 60);
+    }
+
+    [Theory]
+    [InlineData(0x1E, false, 9)]    // A
+    [InlineData(0x11, false, 14)]   // W
+    [InlineData(0x39, false, 41)]   // Espacio
+    [InlineData(0x01, false, 0)]    // Esc
+    [InlineData(0x4B, true, 77)]    // Flecha izquierda
+    [InlineData(0x48, true, 82)]    // Flecha arriba
+    [InlineData(0x4B, false, null)] // 4 del bloque numérico, que no está
+    [InlineData(0x2A, true, null)]  // Aviso que Windows añade con las flechas
+    [InlineData(0, false, null)]
+    [InlineData(0x145, true, null)]
+    public void A_position_from_Windows_is_the_key_of_the_drawing(int code, bool extended, int? slot) => Assert.Equal(slot, KeyPresses.SlotOf(code, extended));
+
+    [Theory]
+    [InlineData(@"\\?\HID#VID_3151&PID_502D&MI_00#x#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", true)]
+    [InlineData(@"\\?\HID#VID_046D&PID_502D&MI_00#x#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", false)]
+    [InlineData("", false)]
+    public void Only_this_keyboard_counts(string name, bool mine) => Assert.Equal(mine, HidTransport.IsBoard(name));
+
+    [Fact]
+    public void Every_key_but_Fn_has_a_position()
+    {
+        var found = Enumerable.Range(1, 255).SelectMany(code => new[] { KeyPresses.SlotOf(code, false), KeyPresses.SlotOf(code, true) }).OfType<int>().ToHashSet();
+        Assert.Equal(KeyMap.Keys.Select(k => k.Slot).Where(s => s != KeyActions.FnSlot).Order(), found.Order());
     }
 
     [Fact]

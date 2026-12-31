@@ -44,11 +44,11 @@ Este teclado se configura desde una página web, [GearHub](https://qmk.top/v4/),
 </tr>
 <tr>
 <td><img src="docs/img/disenos.webp" alt="Editor de colores tecla por tecla"><p align="center"><b>Diseños.</b> Pincel, degradados y zonas de un clic. Se guarda en el teclado como una imagen fija</p></td>
-<td><img src="docs/img/movimiento.webp" alt="Luces en movimiento con efecto de llamas"><p align="center"><b>Movimiento.</b> Trece luces en vivo con tus colores. También siguen la música o la pantalla</p></td>
+<td><img src="docs/img/movimiento.webp" alt="Luces en movimiento con efecto de llamas"><p align="center"><b>Movimiento.</b> Veintiséis luces con tus colores; seis siguen lo que tecleas. También siguen la música o la pantalla</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/macros.webp" alt="Grabar una macro y ver el orden de las teclas en el dibujo"><p align="center"><b>Macros.</b> Pulsa Grabar, haz las teclas y listo. El dibujo te enseña el orden</p></td>
-<td><img src="docs/img/programa.webp" alt="Ventana completa de EITO RGB"><p align="center"><b>Todo en una ventana.</b> También los 18 efectos del teclado, sus cinco imágenes, los cuatro perfiles y la frecuencia, de 125 a 8000 Hz</p></td>
+<td><img src="docs/img/programa.webp" alt="Ventana completa de EITO RGB"><p align="center"><b>Todo en una ventana.</b> También los 18 efectos del teclado, sus cinco fotos, los cuatro perfiles y la frecuencia, de 125 a 8000 Hz</p></td>
 </tr>
 </table>
 
@@ -58,6 +58,7 @@ Este teclado se configura desde una página web, [GearHub](https://qmk.top/v4/),
 - **Copia antes de escribir.** El primer cambio guarda en tu PC cómo estaba todo, y **Volver a como estaban** lo recupera, también otro día.
 - **Comprueba lo que escribió.** Vuelve a leer el teclado y, si algo no coincide, avisa y no insiste.
 - **No toca el firmware ni la calibración.** El programa solo conoce una lista cerrada de órdenes.
+- **No guarda lo que escribes.** Seis luces siguen tus teclas: solo mientras las tienes puestas, la app mira qué tecla del R82 HE pulsas para mover la luz, y lo olvida a los pocos segundos.
 - **Sin cuentas, sin anuncios, sin telemetría y sin conexión.** Al cerrarlo no queda nada en segundo plano.
 
 SnapKey y las macros pueden ir contra las reglas de un juego. [Counter-Strike 2 no permite](https://www.pcgamer.com/games/fps/valve-says-weve-decided-to-draw-a-clear-line-and-bans-snap-tap-keyboard-automation-from-counter-strike-2) las teclas tipo Snap Tap en sus servidores oficiales. Revisa las del tuyo.

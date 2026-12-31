@@ -38,8 +38,8 @@ function put(kind,slot,value){
 }
 // Los mismos límites que KeyTable.cs, en palabras.
 function trouble(v){
-  if(v[PRESS]<=v[TOP])return 'La zona sin efecto de arriba tiene que ser menor que la activación.';
-  if(Math.max(v[PRESS],v[RELEASE])+v[BOTTOM]>660)return 'La activación queda demasiado abajo. Baja la activación o la zona sin efecto del fondo.';
+  if(v[PRESS]<=v[TOP])return '«No contar al inicio» tiene que ser menor que lo que la hundes.';
+  if(Math.max(v[PRESS],v[RELEASE])+v[BOTTOM]>660)return 'Queda demasiado al fondo. Baja ese número o el de «No contar al fondo».';
   return '';
 }
 
@@ -111,10 +111,10 @@ const moving=code(['KeyW','KeyA','KeyS','KeyD']);
 const acting=code([...'QERFGCVXZ'].map(c=>'Key'+c).concat([...'12345'].map(c=>'Digit'+c),['ShiftLeft','ControlLeft','Space','Tab']));
 const readySets=[
   {id:'competitivo',name:'Competitivo',note:'Responde al mínimo roce',move:[60,20],act:[90,30],rest:[120],
-    text:'WASD responde a 0,30 mm y se suelta al levantar 0,10. Las demás teclas de juego, a 0,45. El resto, a 0,60.'},
+    text:'WASD responde casi al tocarla. Las demás teclas de juego, un poco después. Ideal para jugar.'},
   {id:'equilibrado',name:'Equilibrado',note:'Rápido y con menos errores',move:[100,40],act:[140],rest:[200],
-    text:'WASD responde a 0,50 mm, con Rapid Trigger suave. Las demás teclas de juego, a 0,70. El resto, a 1.'},
-  {id:'escribir',name:'Escribir',note:'Sin letras de más',move:[300],act:[300],rest:[300],text:'Todas responden a 1,50 mm y sin Rapid Trigger: apoyar los dedos no escribe nada.'}
+    text:'Rápido para jugar, pero perdona más los roces.'},
+  {id:'escribir',name:'Escribir',note:'Sin letras de más',move:[300],act:[300],rest:[300],text:'Hay que hundir más las teclas: apoyar los dedos no escribe nada.'}
 ];
 function presetValue(p,k){
   const [press,rapid]=moving(k)?p.move:acting(k)?p.act:p.rest,now=setting(k.slot);
@@ -135,7 +135,7 @@ views.pulsacion={
     apart=rapidApart=false;for(const k of items)put('pulsacion',k.slot,presetValue(p,k));
     say(drafts.pulsacion.size?'':'Tu teclado ya está así.');
   },
-  title:()=>'Cuánto hay que pulsar',text:()=>'El número de cada tecla son los milímetros que baja antes de responder. Cuanto más clara, antes responde.'
+  title:()=>'Cuánto hay que pulsar',text:()=>'El número es lo que baja cada tecla para responder. Más clara, más rápida.'
 };
 views.teclas={
   list:'Que la tecla haga',
@@ -158,7 +158,7 @@ views.teclas={
     else assign(slot=>id==='fabrica'?factoryOf(slot):id==='nada'?NOTHING:id.startsWith('macro-')?[9,isMacro(action(slot))?action(slot)[1]:0,Number(id.slice(6)),0]:id.split(',').map(Number));
   },
   title:()=>onFn?'Qué hace cada tecla con Fn':'Qué hace cada tecla',
-  text:()=>onFn?'Mantén Fn y pulsa la tecla. En dorado, lo que cambiaste. Es igual en los cuatro perfiles.':'Pulsa una tecla del dibujo y elige qué quieres que haga. En dorado, las que ya no hacen lo de siempre.'
+  text:()=>onFn?'Lo que hace cada tecla mientras mantienes Fn. En dorado, lo que cambiaste.':'Haz clic en una tecla y elige qué quieres que haga. En dorado, lo que cambiaste.'
 };
 
 // Por qué no se puede cambiar esta tecla, o nada.
@@ -207,7 +207,7 @@ function toggleKey(k){
 }
 
 const nameAt=slot=>bySlot.has(slot)?keyName(bySlot.get(slot)):'otra tecla';
-const depth=['#fff0a8','#ffcb47','#ff7a2a','#c23c8e','#4a3fc8','#2a3170'];
+const depth=['#fff0a8','#ffcb47','#ff7a2a','#e8263c','#8f1438','#4a1026'];
 function drawKeys(){
   if(tab==='macros'){drawMacro();return}
   for(const k of items){
@@ -219,7 +219,7 @@ function drawKeys(){
       k.display=blend(depth,Math.sqrt(Math.max(0,v[PRESS]-20)/480));
       b.dataset.rapid=v[RAPID]?'1':'';b.dataset.snap=v[PARTNER]>=0?'1':'';
     }else if(keys&&!isFactory(slot)){note=dutyName(slot,true);k.display=role(slot)===NORMAL&&equal(held(slot),NOTHING)?'#7a0010':'#ffcb47'}
-    else if(keys&&onFn&&!equal(held(slot),NOTHING)){note=actionName(held(slot),true);k.display='#2b4a7d'}
+    else if(keys&&onFn&&!equal(held(slot),NOTHING)){note=actionName(held(slot),true);k.display='#7a6330'}
     b.dataset.note=note;b.classList.toggle('chosen',chosen.has(slot));b.classList.toggle('draft',Boolean((tab==='teclas'?layerDrafts():drafts[tab])?.has(slot)));
     b.title=!keys?k.label:(onFn?'Fn + ':'')+keyName(k)+(tab!=='teclas'?': responde a '+mm(setting(slot)[PRESS])+' mm'+(setting(slot)[RAPID]?', con Rapid Trigger':'')+(setting(slot)[PARTNER]>=0?', SnapKey con '+nameAt(setting(slot)[PARTNER]):''):': '+dutyName(slot));
   }

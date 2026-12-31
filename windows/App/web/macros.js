@@ -188,5 +188,5 @@ function macrosState(){
   if(recording)return ['Grabando','Solo se escucha esta ventana. Pulsa Parar al terminar.','live'];
   const n=pending();
   return n?[n===1?'1 macro sin guardar':n+' macros sin guardar','Pulsa Guardar para llevarla al teclado.','live']:
-    ['Macros guardadas en el teclado','Son las mismas en los cuatro perfiles y funcionan aunque cierres EITO RGB.','ok'];
+    ['Macros guardadas en el teclado','Funcionan aunque cierres la app, en los cuatro perfiles.','ok'];
 }

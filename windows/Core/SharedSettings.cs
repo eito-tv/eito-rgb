@@ -153,7 +153,7 @@ public sealed partial class LightingService
             backups.SaveShared(SharedPart.Macros, [.. now.SelectMany(m => m)], [.. expected.SelectMany(m => m)]);
             _macros = null;
             foreach (var n in changed) session.WriteMacro(n, expected[n]);
-            Require(Snapshot.SamePictures(session.ReadMacros(), expected), Fault.Mismatch, "La relectura no coincide con lo enviado. No se repetirá el cambio.");
+            Require(Snapshot.SamePictures(session.ReadMacros(), expected), Fault.Mismatch, "No quedó como se envió. No se volverá a intentar solo.");
             _macros = expected;
         }
         return KnownMacros();

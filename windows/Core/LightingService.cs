@@ -263,7 +263,7 @@ public sealed partial class LightingService(IKeyboardTransport transport, Backup
             var now = Look(session);
             var status = Evaluate(now);
             if (!status.CanWrite) return status;
-            Require(Protocol.ShownSlot(mode) is not { } slot || !Empty(now.Pictures[slot]), Fault.Blocked, "Ese patrón está vacío y dejaría el teclado sin luz.");
+            Require(Protocol.ShownSlot(mode) is not { } slot || !Empty(now.Pictures[slot]), Fault.Blocked, "Esa foto está vacía y dejaría el teclado sin luz.");
             return Evaluate(Activate(session, now, mode, NextBackup(status.Backup, now, mode)));
         });
     }
@@ -311,7 +311,7 @@ public sealed partial class LightingService(IKeyboardTransport transport, Backup
         Require(end.Identity.SameAs(expected.Identity), Fault.Mismatch, "La lectura final no confirmó el efecto.");
         for (var slot = 0; slot < end.Pictures.Count; slot++)
             Require(Same(end.Pictures[slot], expected.Pictures[slot]), Fault.Mismatch,
-                $"El patrón {slot + 1} no quedó como se esperaba. Su copia está en el respaldo.");
+                $"La foto {slot + 1} no quedó como se esperaba. Tu copia sigue guardada.");
         return end;
     }
 
@@ -339,11 +339,11 @@ public sealed partial class LightingService(IKeyboardTransport transport, Backup
                 steps.Total = mine is null ? 5 : 6;
                 if (mine is not null)
                 {
-                    steps.Next($"Recuperando lo que había en el patrón {slot + 1}");
+                    steps.Next($"Recuperando lo que había en la foto {slot + 1}");
                     if (Protocol.ShownSlot(now.Identity.Mode) == slot) now = ChangeMode(session, now, backup!.ModeWhileWriting(slot));
                     now = ChangePicture(session, now, slot, mine.Before);
                 }
-                steps.Next("Guardando el respaldo en este PC");
+                steps.Next("Guardando una copia en tu PC");
                 next = next.With(new ChangedPicture(slot, now.Pictures[slot], target)) with { UserPicture = next.UserPicture ?? now.Pictures[Protocol.UserSlot] };
                 backups.SaveActive(next);
                 if (Protocol.ShownSlot(now.Identity.Mode) == slot) now = ChangeMode(session, now, next.ModeWhileWriting(slot));
@@ -381,7 +381,7 @@ public sealed partial class LightingService(IKeyboardTransport transport, Backup
             now = ChangeMode(session, now, resting);
             foreach (var picture in pending)
             {
-                steps.Next($"Recuperando el patrón {picture.Slot + 1}");
+                steps.Next($"Recuperando la foto {picture.Slot + 1}");
                 now = ChangePicture(session, now, picture.Slot, picture.Before);
             }
             now = ChangeMode(session, now, mode);

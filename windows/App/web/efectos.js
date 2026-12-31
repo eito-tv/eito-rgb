@@ -65,7 +65,7 @@ const kaleido=c=>8*Math.max(0,Math.min(6,c-1,15-c));
 const effects=[
   {id:4,name:'Onda',text:'Los colores cruzan el teclado.',options:['Hacia la derecha','Hacia la izquierda','Hacia abajo','Hacia arriba'],
     at:wave(1,(k,o)=>[-8*k.col,8*k.col,-8*k.row,19*k.row][o],(k,o)=>[-2*k.col,2*k.col,-2*k.row,5*k.row][o])},
-  {id:12,name:'Barrido',text:'Los colores cruzan el teclado con las filas alternadas.',options:['Hacia la derecha','Hacia la izquierda'],
+  {id:12,name:'Onda en zigzag',text:'Los colores cruzan el teclado, con las filas en zigzag.',options:['Hacia la derecha','Hacia la izquierda'],
     at:wave(1.5,(k,o)=>(o?8:-8)*(k.col-3*(k.row%2)),(k,o)=>(o?2:-2)*(k.col-3*(k.row%2)))},
   {id:15,name:'Onda circular',text:'Una mitad del teclado baja y la otra sube.',options:['Al revés del reloj','Como el reloj'],
     at:wave(1,(k,o)=>k.col<8?(o?8:-8)*k.row:o?83-8*k.row:8*k.row-87,(k,o)=>k.col<8?(o?2:-2)*k.row:o?21-2*k.row:2*k.row-23)},
@@ -73,12 +73,12 @@ const effects=[
     at:wave(1,(k,o)=>(o?-1:1)*kaleido(k.col),(k,o)=>(o?-1:1)*kaleido(k.col)/4)},
   {id:16,name:'Mosaico',text:'Cada tecla cambia de color por su cuenta.',
     at:(k,ms,o,slow,mono)=>{const step=ms/(10.25*(slow+1)),own=chance(k.slot);return mono?[tri(step+own*50)]:[1,wheel(2*step+own*255)]}},
-  {id:9,name:'Convergencia',text:'Las luces entran por los lados, giran en el centro y vuelven a salir.',
+  {id:9,name:'Remolino',text:'Las luces entran por los lados, giran en el centro y vuelven a salir.',
     at:(k,ms,o,slow)=>{
       const cycle=2520+640*slow,turn=Math.floor(ms/cycle),now=ms-turn*cycle,[up,down]=soft(slow);
       return brightest(k.converge.flatMap((t,n)=>[0,1].map(back=>[pulse(now+back*cycle-t*cycle/3800,up,down),(turn-back)*7+n*3+k.slot*11])));
     }},
-  {id:10,name:'Curva',text:'Arcos de luz que se abren desde la fila de arriba.',
+  {id:10,name:'Arcos',text:'Arcos de luz que se abren desde la fila de arriba.',
     at:(k,ms,o,slow)=>{
       const step=at5([94,123,152,185,217],slow),far=Math.abs(k.col-6)+k.row,[up,down]=soft(slow),front=Math.floor((ms/step-far)/10);
       return brightest([0,1].map(n=>[pulse(ms-(far+(front-n)*10)*step,up,down),(front-n)*17+far*5+k.row*3]));
@@ -122,7 +122,7 @@ const effects=[
       const step=at5([51,75,100,125,151],slow),[up,down]=soft(slow);
       return brightest(presses.filter(([p])=>p.row===k.row).map(([p,at])=>{const far=Math.abs(p.col-k.col);return [pulse(ms-at*1000-far*step,up,down),far*7+Math.round(at*10)]}));
     }},
-  {id:19,name:'Apagar al pulsar',text:'Todo encendido, menos la tecla que pulsas, que vuelve poco a poco.',reactive:true,
+  {id:19,name:'Apagar al pulsar',text:'La tecla que pulsas se apaga y vuelve poco a poco. ¿Lo quieres cambiando de color? Está en Movimiento.',reactive:true,
     at:(k,ms,o,slow)=>[1-Math.max(0,...presses.filter(([p])=>p===k).map(([,at])=>pressed(ms-at*1000,slow))),still(k.col)]}
 ];
 // De varias luces en la misma tecla se ve la más fuerte: [fuerza, semilla del color].
@@ -160,6 +160,6 @@ function readMode(mode){
 }
 function modeName(mode){
   const {id,color,opcion}=readMode(mode),effect=effectOf(id);
-  if(id===13)return 'Imagen del patrón '+(opcion+1);
+  if(id===13)return 'Tu foto '+(opcion+1);
   return !effect?'Un efecto de GearHub':effect.name+(effect.color===false||color?'':', arcoíris');
 }

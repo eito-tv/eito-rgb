@@ -212,7 +212,7 @@ public sealed class LightingTests : IDisposable
         var status = _service.Show(Protocol.PictureMode(0));
         Assert.Equal((Lighting.Ours, 1), (status.Lighting, Device.Writes));
         status = _service.Show(Protocol.PictureMode(3));
-        Assert.Contains("vacío", status.Problem);
+        Assert.Contains("vacía", status.Problem);
         Assert.Equal(1, Device.Writes);
         Restore();
         AssertOriginal();
@@ -411,7 +411,7 @@ public sealed class LightingTests : IDisposable
         Device.DamageUserPicture = true;
         var status = Save(Picture());
         Assert.Equal(Lighting.Unverified, status.Lighting);
-        Assert.Contains("patrón 1", status.Problem);
+        Assert.Contains("foto 1", status.Problem);
         Assert.Equal(user, Backups.ReadActive()!.UserPicture);
     }
 

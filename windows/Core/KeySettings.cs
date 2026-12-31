@@ -96,7 +96,7 @@ public sealed partial class LightingService
                 session.Limit = ReportKind.Keys;
                 session.WriteKeys(table, nextTable);
             }
-            Require(session.ReadActions(profile, nextTable).SameAs(next), Fault.Mismatch, "La relectura no coincide con lo enviado. No se repetirá el cambio.");
+            Require(session.ReadActions(profile, nextTable).SameAs(next), Fault.Mismatch, "No quedó como se envió. No se volverá a intentar solo.");
             Require(session.Identify().Profile == profile, Fault.Mismatch, "Cambió el perfil del teclado durante el cambio.");
             (_keys, _actions) = (nextTable, next);
         }

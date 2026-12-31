@@ -126,6 +126,9 @@ public sealed class MusicAndScreenTests
     [InlineData(MusicStyle.Mirror, 1, 8)]
     [InlineData(MusicStyle.Rows, 2, 12)]
     [InlineData(MusicStyle.Beat, 1, 8)]
+    [InlineData(MusicStyle.Mountain, 0, 6)]
+    [InlineData(MusicStyle.Echo, 0, 6)]
+    [InlineData(MusicStyle.Meter, 2, 12)]
     public void Every_style_moves_with_the_music(MusicStyle style, int layout, int longest)
     {
         using var source = new MusicSource(Options(style), () => new Sound((from, length) => Rhythm(from, length, .5)));
@@ -134,13 +137,32 @@ public sealed class MusicAndScreenTests
         Draw(source, 0, 4, bands =>
         {
             var rows = RowLengths(bands);
-            sizes.Add(style == MusicStyle.Bars ? bands[..3].Max() : rows[5]); // El bombo. La nota de fondo no se mueve.
+            sizes.Add(layout == 0 ? (style == MusicStyle.Bars ? bands[..3] : bands[7..9]).Max() : rows[5]); // El bombo. La nota de fondo no se mueve.
             if (style == MusicStyle.Beat) Assert.Single(rows.Distinct()); // Todas las filas se abren a la vez.
         });
         Assert.Equal(longest, sizes.Skip(30).Max());
         Assert.True(sizes.Skip(30).Min() <= longest / 3, string.Join(' ', sizes));
         Assert.Null(source.Problem);
         Assert.False(source.Quiet);
+    }
+
+    [Fact]
+    public void Each_beat_changes_the_color_without_flashing()
+    {
+        // Seis golpes por segundo: el color no cambia más de tres veces.
+        foreach (var (every, least, most) in new[] { (.5, 6, 9), (.16, 4, 12) })
+        {
+            using var source = new MusicSource(Options(MusicStyle.Colors), () => new Sound((from, length) => Rhythm(from, length, every)));
+            Assert.Equal(Protocol.ScreenMode, source.Mode);
+            var hues = new List<string>();
+            Draw(source, 0, 4, light =>
+            {
+                var top = Math.Max(1, (int)light.Max());
+                var hue = string.Join(' ', light.Select(v => (int)Math.Round(3.0 * v / top)));
+                if (hues.Count == 0 || hues[^1] != hue) hues.Add(hue);
+            });
+            Assert.InRange(hues.Count, least, most + 1);
+        }
     }
 
     [Fact]
