@@ -17,6 +17,7 @@
   <button role="tab" id="tab-teclas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM8 9h8v6H8Z"/></svg>Teclas</button>
   <button role="tab" id="tab-macros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M4 12h5M4 18h9M17 9.500l3 2.500-3 2.500M13 12h7"/></svg>Macros</button>
   <button role="tab" id="tab-perfiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 8.500 12 13 3 8.500ZM3 12.500 12 17l9-4.500M3 16.500 12 21l9-4.500"/></svg>Perfiles</button>
+  <button role="tab" id="tab-probar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500 9 17.500 20 6.500"/></svg>Probar</button>
  </div>
  <span class="grow"></span>
  <button class="quiet" id="help">Ayuda</button>
@@ -34,7 +35,7 @@
   </div>
   <button id="import">Importar…</button>
  </nav>
- <nav aria-labelledby="listTitle" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles">
+ <nav aria-labelledby="listTitle" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles probar">
   <div class="navhead"><h2 id="listTitle"></h2></div>
   <div id="list" class="list"></div>
  </nav>
@@ -56,7 +57,7 @@
    <button class="quiet" id="delete">Eliminar</button>
   </div>
  </div>
- <div class="bar title" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles"><h2 id="viewTitle"></h2><span id="viewText"></span></div>
+ <div class="bar title" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles probar"><h2 id="viewTitle"></h2><span id="viewText" data-tab="efectos movimiento musica pantalla memoria perfiles probar"></span><ol id="steps" aria-label="Pasos" data-tab="pulsacion teclas macros"></ol></div>
 
  <div id="board" role="group" aria-label="Teclado de 80 teclas. En Diseños, el punto marca un color fijo y el número, el orden de la firma."><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas width="24" height="9" aria-hidden="true"></canvas></div>
 
@@ -68,7 +69,7 @@
   <button class="quiet" id="surprise" title="Prueba una mezcla de colores al azar">Sorpréndeme</button>
   <span hidden><span id="summary"></span><span id="hint"></span><span id="rate"></span></span>
  </div>
- <div class="bar under" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles">
+ <div class="bar under" data-tab="efectos movimiento musica pantalla memoria pulsacion teclas macros perfiles probar">
   <div class="row" id="taLayer" role="radiogroup" aria-label="Sola o con Fn" data-tab="teclas"><button role="radio" class="chip plain" id="taAlone">La tecla sola</button><button role="radio" class="chip plain" id="taWithFn">Con Fn</button></div>
   <span id="note" role="status"></span>
   <span class="grow"></span>
@@ -121,6 +122,7 @@
     <input id="fxColor" type="color" aria-label="Color del efecto">
    </div>
    <div class="row dots" id="fxDots"></div>
+   <button class="quiet start" id="fxMore">Ver Aurora, Atardecer y otras mezclas</button>
   </section>
   <section>
    <h3 data-why="fxMove">Movimiento y brillo</h3>
@@ -140,7 +142,7 @@
     <button class="quiet" id="moLess" title="Quitar el último color" aria-label="Quitar el último color">−</button><button class="quiet" id="moMore" title="Añadir un color" aria-label="Añadir un color">+</button>
    </div>
    <div class="row dots" id="moDots"></div>
-   <div class="row"><button class="quiet start" id="moDesign">Usar los de mi diseño</button></div>
+   <div class="mixes"><div id="moMixes" role="group" aria-label="Mezclas de colores"></div><button class="quiet" id="moDesign">Los de mi diseño</button></div>
   </section>
   <section>
    <div class="row spread"><h3 data-why="moMove">Velocidad y brillo</h3><label class="switch" id="moWasdRow"><input id="moWasd" type="checkbox"> WASD siempre encendidas</label></div>
@@ -159,6 +161,7 @@
     <input id="muColor" type="color" aria-label="Color de la música">
    </div>
    <div class="row dots" id="muDots"></div>
+   <div class="mixes" id="muMixes" role="group" aria-label="Mezclas de colores"></div>
   </section>
   <section>
    <div class="row spread"><h3 data-why="muGain">Fuerza</h3><label class="switch" id="muWasdRow"><input id="muWasd" type="checkbox"> WASD siempre encendidas</label></div>
@@ -184,40 +187,58 @@
 
  <div class="deck even" data-tab="pulsacion">
   <section>
-   <div class="row spread"><h3 data-why="activacion">Qué tanto la hundes</h3><button class="quiet" id="kpFine" aria-haspopup="true">Más</button></div>
-   <div class="row" role="radiogroup" aria-label="Rápida, media o firme" id="kpQuick"></div>
-   <label class="slider wide"><span>Responde a</span><input id="kpPress" type="range" min="20" max="660" step="2"><output id="kpPressText"></output></label>
-   <p class="small">Menos: responde antes. Más: menos errores.</p>
+   <div class="row spread"><h3 data-why="activacion">Cuánto hay que hundirla</h3><button class="quiet" id="kpFine" aria-haspopup="true">Más</button></div>
+   <div class="beside">
+    <svg id="kpDraw" viewBox="0 0 84 112" aria-hidden="true">
+     <path class="rest" d="M14 30 20 5h36l6 25Z"/>
+     <g class="cap"><path class="glow" d="M10 33h56v7H10Z"/><path class="front" d="M14 30 10 38h56l-4-8Z"/><path class="face" d="M14 30 20 5h36l6 25Z"/></g>
+     <path class="rule" d="M76 30v60M72 30h8M74 50h4M74 70h4M72 90h8"/><path class="here" d="M68 30h14"/>
+    </svg>
+    <div>
+     <div class="row" role="radiogroup" aria-label="Rápida, media o firme" id="kpQuick"></div>
+     <input id="kpPress" type="range" min="20" max="660" step="2" aria-label="Cuánto hay que hundirla">
+     <div class="ends" aria-hidden="true"><span>Un roce</span><span>Hasta el fondo</span></div>
+     <p class="verdict"><b id="kpWord"></b> <output id="kpPressText" for="kpPress"></output></p>
+     <p class="small" id="kpSay"></p>
+    </div>
+   </div>
   </section>
   <section>
    <div class="row spread"><h3 data-why="rapid">Rapid Trigger</h3><label class="switch"><input id="kpRapid" type="checkbox"> Activo</label></div>
-   <label class="slider wide"><span>Al bajar</span><input id="kpDown" type="range" min="2" max="400" step="2"><output id="kpDownText"></output></label>
-   <label class="slider wide"><span><input id="kpRapidApart" type="checkbox" aria-label="Al soltar, otro valor"> Al soltar</span><input id="kpUp" type="range" min="2" max="400" step="2"><output id="kpUpText"></output></label>
-   <p class="small">La tecla se suelta en cuanto levantas un poco el dedo.</p>
+   <p class="small" id="kpRapidSay"></p>
+   <div class="row" role="radiogroup" aria-label="Máximo, medio o suave" id="kpRapidQuick"></div>
+   <label class="slider wide"><span>Basta mover</span><input id="kpDown" type="range" min="2" max="400" step="2"><output id="kpDownText"></output></label>
   </section>
   <section>
    <h3 data-why="snap">SnapKey</h3>
+   <p class="small">Al pulsar una, la otra se suelta sola. Cambias de lado al instante.</p>
    <div class="row" role="group" aria-label="Parejas de SnapKey"><span class="row" id="snapPairs"></span><button id="snapJoin">Unir las 2 elegidas</button></div>
    <p class="small" id="snapNote"></p>
   </section>
  </div>
 
  <div class="deck even" data-tab="teclas">
-  <section>
+  <section id="taEmpty">
+   <h3 id="taFirst"></h3>
+   <p class="small" id="taThen"></p>
+   <div id="taIdeas"><p>O empieza con una idea:</p></div>
+  </section>
+  <section class="needsKey" hidden>
    <h3 id="taName" data-why="taName"></h3>
+   <div id="taShow" class="swap" aria-hidden="true"></div>
    <p id="taNow"></p>
    <div class="row"><button id="taReset">Volver a lo de siempre</button><button id="taDrop" class="quiet" hidden>Quitar programa</button></div>
   </section>
-  <section>
+  <section class="needsKey" hidden>
    <h3 data-why="papel">Cómo funciona</h3>
-   <select id="taRole" aria-label="Cómo funciona la tecla"><option value="0">Normal</option><option value="3">Dos funciones: tocar y mantener</option><option value="4">Se queda pulsada</option><option value="5">Se repite sola</option></select>
+   <select id="taRole" aria-label="Cómo funciona la tecla"><option value="0">Normal</option><option value="3">Dos cosas: tocar y mantener</option><option value="4">Se queda pulsada hasta otro toque</option><option value="5">Se repite sola hasta otro toque</option></select>
    <select id="taMacro" hidden aria-label="Cuándo se repite la macro"><option value="0">Las veces que elegiste</option><option value="1">Hasta volver a pulsarla</option><option value="2">Mientras la mantienes</option></select>
    <div class="row" id="taHalves" role="radiogroup" aria-label="Qué función cambias"><button class="chip plain" role="radio" id="taTap"></button><button class="chip plain" role="radio" id="taHeld"></button></div>
    <label class="slider wide" id="taHoldRow"><span title="Cuánto hay que sostenerla para que cuente como mantenida">A partir de</span><input id="taHold" type="range" min="100" max="1000" step="10"><output id="taHoldText"></output></label>
    <p class="small" id="taRoleNote"></p>
   </section>
-  <section>
-   <h3 data-why="combo">Otra tecla</h3>
+  <section class="needsKey" hidden>
+   <h3 data-why="combo">Que sea otra tecla</h3>
    <div class="row"><select id="taKey" aria-label="Tecla"></select><button id="taCatch" aria-pressed="false">Elegir pulsándola</button></div>
    <div class="row" role="group" aria-label="Junto con">
     <span class="small">Junto con</span>
@@ -229,34 +250,61 @@
 
  <div class="deck even" data-tab="macros">
   <section>
-   <h3 data-why="grabar">Grabar</h3>
+   <h3 data-why="grabar">Graba las teclas</h3>
    <div class="row"><button id="maRecord" aria-pressed="false">Grabar</button><select id="maAdd" aria-label="Añadir un clic o una pausa"></select></div>
    <label class="slider wide field"><span>Nombre</span><input type="text" id="maName" maxlength="24" autocomplete="off" spellcheck="false"></label>
-   <p class="small" id="maTip">También puedes tocar las teclas en el dibujo.</p>
+   <p class="small" id="maTip">O toca las teclas del dibujo.</p>
   </section>
   <section>
-   <div class="row spread"><h3 data-why="pasos">Pasos</h3><button class="quiet" id="maClear">Vaciar</button></div>
+   <div class="row spread"><h3 data-why="pasos">Así queda</h3><button class="quiet" id="maClear">Vaciar</button></div>
    <div id="maSteps" role="group" aria-label="Pasos de la macro. Pulsa uno para quitarlo."></div>
    <p class="small" id="maEmpty"></p>
   </section>
   <section>
-   <h3 data-why="repetir">Repeticiones</h3>
+   <h3 data-why="repetir">Cómo se usa</h3>
    <label class="slider wide"><span>Se repite</span><input id="maTimes" type="range" min="1" max="50"><output id="maTimesText"></output></label>
-   <label class="slider wide"><span>Espera</span><input id="maPause" type="range" min="5" max="500" step="5"><output id="maPauseText"></output></label>
-   <div class="row"><button id="maUse">Ponerla en una tecla</button></div>
+   <label class="slider wide"><span>Entre teclas</span><input id="maPause" type="range" min="5" max="500" step="5"><output id="maPauseText"></output></label>
+   <div class="row"><button id="maUse">Ponerla en una tecla</button><span class="small" id="maWhere"></span></div>
   </section>
  </div>
 
- <div class="deck two" data-tab="perfiles">
+ <div class="deck even" data-tab="perfiles">
   <section>
-   <h3 data-why="perfil">Nombre del perfil</h3>
-   <input type="text" id="peName" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Nombre del perfil">
-   <p class="small">Cada perfil tiene su Pulsación, SnapKey y Teclas. Lo demás es igual en los cuatro.</p>
+   <h3 data-why="perfil">Prepáralo en un clic</h3>
+   <div id="peReady"></div>
+   <label class="slider wide field"><span>Nombre</span><input type="text" id="peName" maxlength="24" autocomplete="off" spellcheck="false"></label>
+  </section>
+  <section>
+   <h3 data-why="contenido">Lo que tiene</h3>
+   <dl id="peFacts" class="facts"></dl>
+   <p class="small" id="peFactsNote"></p>
   </section>
   <section>
    <h3 data-why="frecuencia">Rapidez del teclado</h3>
    <div class="row"><select id="peRate" aria-label="Rapidez del teclado"></select><button id="peRateSave">Guardar rapidez</button></div>
    <p class="small" id="peRateText"></p>
+   <p class="small">Es la misma en los cuatro perfiles, igual que las luces y las macros.</p>
+  </section>
+ </div>
+
+ <div class="deck even" data-tab="probar">
+  <section>
+   <h3 id="trTitle" data-why="prueba"></h3>
+   <p id="trText"></p>
+   <p id="trLine" hidden></p>
+   <div class="legend" id="trLegend"><span class="now">Pulsando ahora</span><span class="done">Ya respondió</span><span>Falta</span><span class="other" id="trChanged" title="Hace otra cosa, así que no se espera por ella">Con otra función</span></div>
+   <div class="row"><button id="trReset">Empezar de nuevo</button></div>
+  </section>
+  <section>
+   <h3>Resultado</h3>
+   <progress id="trBar" value="0" aria-label="Teclas que ya respondieron"></progress>
+   <div id="trStats"></div>
+  </section>
+  <section>
+   <h3 id="trSide"></h3>
+   <div id="trRecent"></div>
+   <dl id="trMarks" class="facts"></dl>
+   <p class="small" id="trSideNote"></p>
   </section>
  </div>
 
@@ -317,10 +365,11 @@
  <p><b>Diseños.</b> Pintas cada tecla y queda como una foto. En el teclado no se mueve.</p>
  <p><b>Efectos.</b> Vienen en tu teclado. Siguen aunque cierres la app.</p>
  <p><b>Movimiento, Música y Pantalla.</b> Funcionan con la app abierta o minimizada. Al cerrarla vuelve la luz de antes. Los que siguen lo que tecleas solo miran qué tecla del R82 HE pulsas mientras están puestos: no guardan ni envían nada.</p>
- <p><b>Pulsación.</b> Qué tanto hundes una tecla para que responda, Rapid Trigger y SnapKey. Si no sabes por dónde empezar, usa un ajuste listo.</p>
+ <p><b>Pulsación.</b> Cuánto hay que hundir cada tecla, Rapid Trigger y SnapKey. ¿No sabes por dónde empezar? Usa un ajuste listo.</p>
  <p><b>Teclas.</b> Cambia lo que hace cada tecla, sola o con Fn: otra letra, el volumen, abrir un programa, apagar la laptop o nada.</p>
  <p><b>Macros.</b> Varias teclas seguidas con una sola. No grabes contraseñas.</p>
- <p><b>Perfiles.</b> Cuatro configuraciones distintas. Aquí también cambias la rapidez del teclado.</p>
+ <p><b>Perfiles.</b> Cuatro configuraciones distintas: una para jugar, otra para programar. Cambias con un clic.</p>
+ <p><b>Probar.</b> Mira si todas las teclas responden, qué tan rápido eres y con qué perfil te equivocas menos. Solo escucha mientras la ves y no guarda lo que escribes.</p>
  <p><b>Volver atrás.</b> La app guarda cómo estaba todo antes del primer cambio. Usa los botones Volver cuando quieras.</p>
  <p><b>Lo que no toca.</b> La foto 1, la calibración y el programa interno del teclado.</p>
  <p><b>Diseños del navegador.</b> Abre el editor web donde los guardaste, pulsa Exportar JSON y tráelos con Importar. También puedes soltar los archivos aquí.</p>
@@ -336,6 +385,7 @@
 </dialog>
 <div id="fine" popover role="group" aria-label="Más ajustes">
  <h3>Más ajustes</h3>
+ <label class="slider wide"><span><input id="kpRapidApart" type="checkbox" aria-label="Rapid Trigger: otro valor al soltar"> Rapid al soltar</span><input id="kpUp" type="range" min="2" max="400" step="2"><output id="kpUpText"></output></label>
  <label class="slider wide"><span><input id="kpApart" type="checkbox" aria-label="Soltar en otro punto"> Se suelta a</span><input id="kpRelease" type="range" min="20" max="660" step="2"><output id="kpReleaseText"></output></label>
  <label class="slider wide"><span title="Lo que se ignora al empezar a bajar. Súbelo si una tecla se activa sola.">No contar al inicio</span><input id="kpTop" type="range" min="0" max="200" step="2"><output id="kpTopText"></output></label>
  <label class="slider wide"><span title="Lo que se ignora al llegar al fondo.">No contar al fondo</span><input id="kpBottom" type="range" min="0" max="200" step="2"><output id="kpBottomText"></output></label>
@@ -346,6 +396,7 @@
 <script src="mapa.js"></script>
 <script src="motor.js"></script>
 <script src="efectos.js"></script>
+<script src="iconos.js"></script>
 <script src="relieve.js"></script>
 <script src="teclas.js"></script>
 <script src="disenos.js"></script>
@@ -357,6 +408,7 @@
 <script src="programas.js"></script>
 <script src="macros.js"></script>
 <script src="perfiles.js"></script>
+<script src="probar.js"></script>
 <script src="pintar.js"></script>
 <script src="teclado.js"></script>
 </html>

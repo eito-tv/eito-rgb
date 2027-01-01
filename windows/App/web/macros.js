@@ -17,14 +17,28 @@ function macroNote(n){
   return !macros?'':!m?'Vacía':m.ajena?'De otro programa':(taps(m.pasos)===1?'1 pulsación':taps(m.pasos)+' pulsaciones')+(m.veces>1?', '+times(m.veces):'');
 }
 views.macros={
-  list:'Tus macros',items:()=>[['',Array.from({length:macroCount},(_,n)=>({id:n,name:macroName(n),note:macroNote(n)}))]],
-  current:()=>macroSlot,choose:id=>{stopRecording();macroSlot=id},
-  title:()=>macroName(macroSlot),text:()=>'Varias teclas seguidas con una sola. Grábalas y ponlas en la tecla que quieras.'
+  list:'Tus macros',items:()=>[['',Array.from({length:macroCount},(_,n)=>({id:n,icon:[n+1,macroNow(n)?'oro':'gris'],name:macroName(n),note:macroNote(n)}))],['Ejemplos para empezar',macroSamples.map(([name,note,,icon],n)=>({id:'e'+n,name,note,icon}))]],
+  guide:()=>{const m=macroNow();return [['Graba las teclas','Guarda','Ponla en una tecla'],recording||!m?.pasos.length?0:drafts.macros.has(macroSlot)?1:2]},
+  current:()=>macroSlot,choose:id=>{stopRecording();if(String(id).startsWith('e'))useSample(Number(id.slice(1)));else macroSlot=id},
+  title:()=>macroName(macroSlot),text:()=>''
 };
+// Ejemplos: [nombre, qué hace, teclas, ficha]. Un número solo es un toque; varios juntos se mantienen a la vez.
+const macroSamples=[
+  ['Escribir gg y enviar','Para el chat del juego',[10,10,40],['chat','verde']],['Copiar todo','Ctrl A y después Ctrl C',[[224,4],[224,6]],['copiar','violeta']],
+  ['Línea nueva abajo','Fin y Enter. Para programar',[77,40],['enter','turquesa']],['Doble clic','Dos clics seguidos',[240,240],['raton','naranja']]
+];
+function useSample(n){
+  if(!macros){say('Primero hay que leer tus macros. Pulsa Comprobar.');return}
+  const [name,,keys]=macroSamples[n],empty=[macroSlot,...Array(macroCount).keys()].find(i=>!macroNow(i));
+  if(empty===undefined){say('Tus ocho macros están llenas. Vacía una para probar un ejemplo.');return}
+  macroSlot=empty;prefs.macros[empty]||=name;
+  const pasos=keys.flatMap(k=>{const all=[k].flat();return [...all.map(c=>[c,1,usualPause]),...all.toReversed().map(c=>[c,0,usualPause])]});
+  putMacro({veces:1,pasos});say('Ejemplo puesto en «'+macroName(empty)+'». Pulsa Guardar y después ponlo en una tecla.');
+}
 function macroHelp(){
   const m=macroNow();
   return recording?'Grabando: pulsa las teclas en orden y después Parar.':!macros?'':m?.ajena?'Esta la hizo otro programa. Usa otro lugar de la lista.':
-    stepsOf(m).length?'Los números son el orden en que se pulsan.':'Pulsa Grabar, o toca teclas en el dibujo.';
+    stepsOf(m).length?'Los números son el orden en que se pulsan.':'Está vacía. Pulsa Grabar, o elige un ejemplo de la izquierda.';
 }
 const sameMacro=(a,b)=>JSON.stringify(a&&[a.veces,a.pasos])===JSON.stringify(b&&[b.veces,b.pasos]);
 function putMacro(next){
@@ -128,10 +142,14 @@ function showMacro(){
   $('maPause').value=same??usualPause;$('maPauseText').textContent=!some?'':same===null?'Varias':same+' ms';
   $('maUse').disabled=!macros?.[macroSlot]||m?.ajena||drafts.macros.has(macroSlot)||Boolean(recording);
   $('maUse').title=drafts.macros.has(macroSlot)?'Primero guarda la macro':'';
+  // En qué teclas está, si ya se leyeron.
+  const used=keys?items.filter(k=>[keys.acciones[k.slot],keys.fn?.[k.slot]].some(a=>a&&isMacro(a)&&a[2]===macroSlot)).map(keyName):[];
+  $('maWhere').textContent=!some||recording?'':drafts.macros.has(macroSlot)?'Primero pulsa Guardar.':!keys?'':used.length?'La usas con: '+used.slice(0,4).join(', ')+'.':'Falta elegir con qué tecla se usa.';
+  $('maUse').classList.toggle('primary',!$('maUse').disabled&&!used.length);
   $('keysDiscard').disabled=!pending();
 }
 $('maRecord').onclick=()=>recording?stopRecording():startRecording();
-$('maAdd').append(new Option('Añadir…',''),...[...mouseNames].map(([code,name])=>new Option(name,code)),new Option('Pausa de medio segundo','pausa'));
+$('maAdd').append(new Option('Añadir',''),...[...mouseNames].map(([code,name])=>new Option(name,code)),new Option('Pausa de medio segundo','pausa'));
 $('maAdd').onchange=()=>{
   const value=$('maAdd').value;if(!value)return;
   if(value!=='pausa')addTap(Number(value));
@@ -142,7 +160,7 @@ $('maName').oninput=()=>{prefs.macros[macroSlot]=$('maName').value.trim().slice(
 $('maClear').onclick=()=>editMacro(m=>{m.pasos=[]});
 $('maTimes').oninput=()=>editMacro(m=>{m.veces=Number($('maTimes').value)});
 $('maPause').oninput=()=>editMacro(m=>{for(const p of m.pasos)p[2]=Number($('maPause').value)});
-$('maUse').onclick=()=>{const name=macroName(macroSlot);openTab('teclas');say('Pulsa en el dibujo la tecla y elige «'+name+'» en la lista, en Tus macros.')};
+$('maUse').onclick=()=>{const n=macroSlot;openTab('teclas');placing=n;changed();say('Toca en el dibujo la tecla que va a usar «'+macroName(n)+'».')};
 
 // Teclado real: leer, guardar y volver atrás. Las mismas reglas que con las teclas.
 async function loadMacros(){
@@ -175,7 +193,7 @@ async function saveMacros(){
   const lines=list.map(([n,m])=>macroName(n)+': '+(m?(taps(m.pasos)===1?'1 pulsación':taps(m.pasos)+' pulsaciones')+', '+times(m.veces)+'.':'queda vacía. Las teclas que la usan dejarán de hacer algo.'));
   if(!await ask({title:list.length===1?'¿Guardar esta macro?':'¿Guardar estas '+list.length+' macros?',buttons:[['Cancelar',null],['Guardar en el teclado',true,true]],
     text:[...lines,'','Algunos juegos en línea castigan las macros: úsalas donde se permitan. Antes se guarda una copia de las que hay ahora. Cierra GearHub y no desconectes el cable.'].join('\n')}))return;
-  await sendMacros('Guardando las macros','macros.guardar',{macros:Object.fromEntries(list)},'Macro guardada. Ahora ponla en una tecla.');
+  await sendMacros('Guardando las macros','macros.guardar',{macros:Object.fromEntries(list)},'Macro guardada. Falta un paso: pulsa Ponerla en una tecla.');
 }
 async function restoreMacros(){
   if(!await ask({title:'¿Volver a las macros de antes?',text:'Recupera las ocho como estaban antes del primer cambio que hiciste con EITO RGB, el '+new Date(macrosBackup).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+'.'+(pending()?' Lo que tienes sin guardar se descarta.':''),

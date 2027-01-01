@@ -180,6 +180,18 @@ public sealed class MotionTests
         Assert.All(Heights(ammo, now)[..12], h => Assert.Equal(6, h));
     }
 
+    [Fact]
+    public void Typing_makes_the_colors_pass_faster_and_brighter()
+    {
+        var now = 0.0;
+        var presses = new KeyPresses(() => now);
+        using var source = new MotionSource(Options(MotionStyle.Drift, [White]), presses);
+        double calm = 0, busy = 0;
+        for (; now < 4; now += .02) calm = Math.Max(calm, source.Next(now)[1]);
+        for (var n = 0; now < 8; now += .02) { if (n++ % 10 == 0) presses.Tap(9); busy = Math.Max(busy, source.Next(now)[1]); }
+        Assert.True(calm > 0 && busy > 3 * calm, $"{calm} {busy}");
+    }
+
     /// <summary>Con la opción puesta, W, A, S y D están encendidas en todos los momentos de todas las figuras que lo admiten.</summary>
     [Theory, MemberData(nameof(Styles))]
     public void Wasd_never_goes_dark_if_you_ask(MotionStyle style)

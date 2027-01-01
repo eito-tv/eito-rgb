@@ -15,7 +15,7 @@ user32 = ctypes.windll.user32
 ORIGINAL = [15, 2, 4, 8, 250, 255, 250]
 ORIGINAL_NAME = "Onda circular, arcoíris"
 LIVE = [21, 4, 4, 0, 250, 255, 250]
-TABS = ["disenos", "efectos", "movimiento", "musica", "pantalla", "memoria", "pulsacion", "teclas", "macros", "perfiles"]
+TABS = ["disenos", "efectos", "movimiento", "musica", "pantalla", "memoria", "pulsacion", "teclas", "macros", "perfiles", "probar"]
 
 
 def light(color):
@@ -67,6 +67,13 @@ class App:
                 assert time.time() < limit, "La ventana no abrió"
                 time.sleep(.2)
         self.page.set_default_timeout(30000)
+        # En Teclas las acciones van en temas plegados: se abre el suyo antes de pulsar, como haría una persona.
+        page, click = self.page, self.page.click
+        def click_open(selector, **options):
+            if selector.startswith("#list "):
+                page.locator(selector).first.evaluate("b=>{const box=b.closest('details');if(box&&!box.open){box.open=true}}")
+            click(selector, **options)
+        page.click = click_open
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.until("location.pathname==='/app.html'&&document.readyState==='complete'&&!document.body.classList.contains('loading')")
         assert self.page.is_visible("#simulated"), "La prueba exige el simulador"
@@ -295,7 +302,7 @@ def en_vivo(app):
     assert app.apply() == "En vivo: música, barras"
     assert t.is_visible("#stop") and t.is_hidden("#apply") and t.is_hidden("#restore")
     time.sleep(1)
-    t.click("#list button:nth-child(3)")               # Otro estilo y otro color: el modo se cambia una sola vez.
+    t.click("#list [data-id=filas]")                   # Otro estilo y otro color: el modo se cambia una sola vez.
     t.click("#muDots button:nth-child(5)"); time.sleep(1.5)
     assert app.state() == "En vivo: música, filas"
     t.click("#stop"); app.settled()
@@ -387,8 +394,8 @@ def musica_y_pantalla(app):
     if not t.evaluate("playing"):
         t.click("#play")
     looks = set()
-    for style in range(1, 17):
-        t.click(f"#list button:nth-child({style})")
+    for style in t.evaluate("[...musicSkies,...musicStyles].map(s=>s.id)"):
+        t.click(f"#list [data-id={style}]")
         for _ in range(12):
             looks.add(t.evaluate("frame.join()")); time.sleep(.1)
     assert len(looks) > 20, len(looks)                 # Se mueve: con lo que suena o con el ritmo de ejemplo.
@@ -398,10 +405,15 @@ def musica_y_pantalla(app):
     shown = t.evaluate("items.map((k,i)=>colorAt(frame,i)).find(c=>c!=='#000000')")
     assert all(abs(a - b) <= 6 for a, b in zip(light(shown), light("#47f694"))), shown
     assert app.apply() == "En vivo: música, golpe"
-    t.click("#list button:nth-child(1)"); time.sleep(.6)
+    t.click("#list [data-id=barras]"); time.sleep(.6)
     assert app.state() == "En vivo: música, barras"
     t.click("#list [data-id=colores]"); time.sleep(1.2)   # Usa el modo de un solo color.
     assert app.state() == "En vivo: música, color por golpe"
+    # Una mezcla: solo sus colores. Desde una figura, que admite uno, pasa a un estilo que sí la enseña.
+    t.click("#list [data-id=barras]"); t.click("#muMixes [title=Verdes]"); assert t.evaluate("prefs.musica.estilo") == "suave" and "un color" in t.inner_text("#msg")
+    t.click("#list [data-id=s0]"); assert t.inner_text("#viewTitle") == "Aurora" and t.get_attribute("#muMixes [title=Aurora]", "aria-pressed") == "true"; time.sleep(.8)
+    assert app.state() == "En vivo: música, aurora" and t.evaluate("frame[0]") < 140, t.evaluate("[...frame.slice(0,3)]")
+    t.click("#muRainbow"); assert t.evaluate("prefs.musica.paleta") is None
 
     app.tab("pantalla")
     lit = "colorAt(frame,0)!=='#000000'"
@@ -422,13 +434,13 @@ def musica_y_pantalla(app):
 
 
 def movimiento(app):
-    """Cuarenta y dos movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
+    """Cuarenta y tres movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
     t = app.open()
-    app.tab("movimiento"); app.until("motionLooks.size===42&&document.querySelectorAll('#list canvas').length===42")
+    app.tab("movimiento"); app.until("motionLooks.size===43&&document.querySelectorAll('#list canvas').length===50")
     if not t.evaluate("playing"):
         t.click("#play")
     names = t.evaluate("motionStyles.map(s=>s.id)")
-    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 11
+    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 19
     for name in names:                                 # Todos se mueven en la ventana y nada llega al teclado.
         t.click(f"#list [data-id={name}]"); looks = set()
         for _ in range(60):
@@ -441,8 +453,8 @@ def movimiento(app):
 
     # Colores: mezclas hechas, añadir, quitar, cambiar uno, y un solo color en las figuras.
     seen = "[...document.querySelectorAll('#moColors input:not([hidden])')].map(i=>i.value)"
-    t.click("#list [data-id=mezcla]"); t.click("#moDots [title=Neón]")
-    assert t.evaluate(seen) == ["#ff3df2", "#00e5ff", "#7a4dff"] and t.get_attribute("#moDots [title=Neón]", "aria-pressed") == "true"
+    t.click("#list [data-id=mezcla]"); t.click("#moMixes [title=Neón]")
+    assert t.evaluate(seen) == ["#ff3df2", "#00e5ff", "#7a4dff"] and t.get_attribute("#moMixes [title=Neón]", "aria-pressed") == "true"
     t.click("#moMore"); assert len(t.evaluate(seen)) == 4 and t.is_disabled("#moMore")
     for _ in range(3): t.click("#moLess")
     assert t.evaluate(seen) == ["#ff3df2"] and t.is_disabled("#moLess")
@@ -450,7 +462,12 @@ def movimiento(app):
     app.until("motionLooks.get('mezcla').colores[1]>200&&motionLooks.get('mezcla').colores[0]===0")
     t.click("#moRainbow"); assert t.evaluate("motionContent().colores") is None
     t.click("#list [data-id=ola]")
-    assert t.is_hidden("#moMore") and t.is_hidden("#moDesign") and t.is_hidden("#moDots [title=Neón]")
+    assert t.is_hidden("#moMore") and t.is_hidden("#moDesign") 
+    t.click("#moMixes [title=Mar]"); assert t.evaluate("prefs.movimiento.estilo") == "aurora" and "un color" in t.inner_text("#msg")
+    t.click("#list [data-id=s0]"); assert t.inner_text("#viewTitle") == "Aurora" and t.evaluate("motionContent().colores.length") == 4
+    for sky in t.evaluate("skies.map(s=>s.id)"):
+        t.click(f"#list [data-id={sky}]"); assert t.get_attribute(f"#list [data-id={sky}]", "aria-current") == "true", sky
+    t.click("#list [data-id=ola]")
     t.click("#moDots [title='#ffcb47']")
     app.until("(all=>all.length===2&&all.includes('#000000'))([...new Set(items.map((k,i)=>colorAt(frame,i)))])", 8)
     shown = t.evaluate("items.map((k,i)=>colorAt(frame,i)).find(c=>c!=='#000000')")
@@ -501,6 +518,72 @@ def movimiento(app):
     t = app.open(); app.tab("movimiento"); assert t.evaluate("prefs.movimiento.estilo") == "mezcla" and t.evaluate(seen) == own
     app.close()
     assert app.files("Perfiles") == []
+
+
+def probar(app):
+    """La prueba de teclas: lo que responde, el cambio de lado, la velocidad y escribir. Nada llega al teclado ni se guarda."""
+    t = app.open()
+    app.tab("probar"); stats = lambda: t.evaluate("[...$('trStats').children].map(d=>d.children[0].textContent)")
+    assert t.is_hidden("#apply") and t.is_hidden("#restore") and stats()[0] == "0 de 79"
+    for code in t.evaluate("items.map(k=>k.code).filter(c=>c!=='Fn')"):
+        t.evaluate("c=>{dispatchEvent(new KeyboardEvent('keydown',{code:c,cancelable:true}));dispatchEvent(new KeyboardEvent('keyup',{code:c,cancelable:true}))}", code)
+    app.until("$('trStats').children[0].firstChild.textContent==='79 de 79'", 3); assert t.inner_text("#note") == "Todas responden."
+    t.click("#trReset"); assert stats()[0] == "0 de 79"
+    # Las que están pulsadas, las que ya respondieron y cuántas van a la vez.
+    look = lambda code: t.evaluate("c=>{const k=items.find(k=>k.code===c);return [k.display,k.b.classList.contains('down')]}", code)
+    t.keyboard.down("KeyW"); t.keyboard.down("Space"); app.until("tr.most===2&&$('trStats').children[1].firstChild.textContent==='2'", 3)
+    assert look("KeyW") == look("Space") == ["#ffcb47", True] and t.locator("#trRecent kbd.now").all_inner_texts() == ["Espacio", "W"]
+    t.keyboard.up("KeyW"); t.keyboard.up("Space"); app.until("!items.some(k=>k.b.classList.contains('down'))", 3)
+    assert look("KeyW") == ["#1fae5c", False] and look("KeyQ") == ["#000000", False] and stats()[0] == "2 de 79" and t.evaluate("$('trBar').value") == 2
+    assert t.evaluate("tab") == "probar"
+    # A y D: 60 ms las dos a la vez, y después un hueco sin ninguna.
+    t.click("#list [data-id=lado]")
+    t.keyboard.down("KeyA"); t.keyboard.down("KeyD"); time.sleep(.06); t.keyboard.up("KeyA")
+    app.until("tr.sides.length===1&&tr.sides[0]>30", 3); assert "a la vez" in t.inner_text("#trStats")
+    t.keyboard.up("KeyD"); time.sleep(.03); t.keyboard.down("KeyA"); app.until("tr.sides.length===2&&tr.sides[1]<0", 3); t.keyboard.up("KeyA")
+    t.click("#list [data-id=veloz]")
+    for _ in range(6): t.keyboard.press("KeyJ")
+    app.until("$('trStats').children[1].firstChild.textContent==='6'", 3); assert t.inner_text("#trMarks dd") == "6 por segundo" and t.inner_text("#trMarks .here") == "Perfil 1"
+    t.click("#list [data-id=escribir]"); line = t.evaluate("phrases[0]")
+    t.keyboard.type("x" + line); app.until("tr.phrase===1&&tr.wrong===1", 3); assert stats()[1] == "1" and t.inner_text("#trLine") == t.evaluate("phrases[1]") and "sin error" in t.inner_text("#trMarks dd")
+    # Al salir deja de escuchar.
+    app.tab("teclas"); app.settled(); t.keyboard.press("KeyQ"); assert t.evaluate("tr.down.size===0&&!tr.seen.has('KeyQ')")
+    # Una tecla con otra función no se espera.
+    t.click(".key[data-code=CapsLock]"); t.click("#list [data-id=nada]"); t.click("#apply"); t.click("#question .primary"); app.settled()
+    app.tab("probar"); t.click("#list [data-id=todas]"); assert stats()[0] == "0 de 78" and t.is_visible("#trChanged") and look("CapsLock")[0] == "#5d3f8f"
+    assert "print" not in (app.sim / "ajustes.json").read_text("utf-8")
+    app.close()
+
+
+def perfiles_listos(app):
+    """Preparar un perfil para jugar o programar, y llevar un ejemplo de macro hasta una tecla, paso a paso."""
+    t = app.open(); app.tab("perfiles"); app.until("keys!==null"); app.settled()
+    step = lambda: t.inner_text("#steps [aria-current]")
+    t.click("#list [data-id='2']"); t.click("#peReady [data-id=programar]"); app.until("tab==='pulsacion'&&drafts.pulsacion.size>0"); app.settled()
+    assert t.evaluate("[kb.perfil,prefs.perfiles[1]]") == [2, "Programar"] and step() == "Guarda" and app.device()["KeySaves"] == 0
+    assert t.get_attribute(".key[data-code=KeyW]", "data-note") == "1,80" and t.get_attribute(".key[data-code=CapsLock]", "data-note") == "2,50"
+    t.click("#apply"); assert t.inner_text("#qTitle") == "¿Guardar estas 80 teclas en el perfil 2, Programar?"; t.click("#question .primary"); app.settled()
+    assert t.evaluate("pending()") == 0 and app.device()["KeySaves"] == 1
+
+    app.tab("macros"); app.until("macros!==null"); app.settled(); t.click("#list [data-id=e0]")
+    assert t.evaluate("macroNow().pasos.map(p=>p[0]).join()") == "10,10,10,10,40,40" and step() == "Guarda" and t.is_disabled("#maUse")
+    t.click("#apply"); t.click("#question .primary"); app.settled(); assert step() == "Ponla en una tecla"
+    t.click("#maUse"); assert t.evaluate("tab") == "teclas" and "En qué tecla" in t.inner_text("#listTitle")
+    t.click(".key[data-code=F9]"); assert t.evaluate("pending()") == 1 and step() == "Guarda" and "gg" in t.inner_text("#msg") and t.locator("#taShow kbd").all_inner_texts() == ["F9", "Escribir gg y enviar"]
+    t.click("#apply"); t.click("#question .primary"); app.settled()
+    app.tab("macros"); app.settled(); assert t.inner_text("#maWhere") == "La usas con: F9."
+    # Escribir otra tecla: escucha la siguiente.
+    app.tab("teclas"); t.click(".key[data-code=CapsLock]"); t.click("#list [data-id=otra]"); t.keyboard.press("KeyZ")
+    assert t.inner_text("#taShow kbd:last-child") == "Z" and t.evaluate("pending()") == 1; t.click("#keysDiscard")
+    # Una idea: queda preparada en su tecla, sin guardar. Sin tecla elegida se ven las ideas y no los controles.
+    app.tab("macros"); app.tab("teclas"); assert t.is_visible("#taEmpty") and t.is_hidden("#taKey") and step() == "Toca una tecla"
+    writes = app.device()["Writes"]; t.click("#taIdeas button:has-text('Silenciar')")
+    assert t.is_hidden("#taEmpty") and "Hace: Silenciar" in t.inner_text("#taNow") and t.evaluate("pending()") == 1 and app.device()["Writes"] == writes
+    t.click("#keysDiscard")
+    # Lo que tiene el perfil, leído del teclado.
+    app.tab("perfiles"); app.settled(); assert t.locator("#peFacts dd").all_inner_texts() == ["Programar", "Apagado", "A + D", "F9"], t.locator("#peFacts dd").all_inner_texts()
+    t.click("#list [data-id='1']"); assert t.locator("#peFacts dd").count() == 0 and "Usar este perfil" in t.inner_text("#peFactsNote")
+    app.close()
 
 
 def pulsacion(app):
@@ -575,7 +658,7 @@ def ajustes_y_snapkey(app):
     assert pressed() == ["A + D"] and "Counter-Strike 2" in t.inner_text("#snapNote") and t.is_disabled("#snapJoin")
 
     # Los tres ajustes: solo borrador, señalado en la lista, y con valores que el teclado admite.
-    for name, first, rest in (("competitivo", "0,3", "0,6"), ("equilibrado", "0,5", "1"), ("escribir", "1,5", "1,5")):
+    for name, first, rest in (("competitivo", "0,3", "0,6"), ("equilibrado", "0,5", "1"), ("programar", "1,8", "1,8"), ("escribir", "1,5", "1,5")):
         t.click(f"#list [data-id={name}]")
         assert t.get_attribute(f"#list [data-id={name}]", "aria-current") == "true" and t.is_enabled("#apply"), name
         assert t.get_attribute(".key[data-code=KeyW]", "data-note").startswith(first) and t.get_attribute(".key[data-code=KeyP]", "data-note").startswith(rest)
@@ -600,7 +683,7 @@ def ajustes_y_snapkey(app):
     assert column(9)[slot("KeyD")] == 255 and column(7)[slot("KeyD")] == 128
     # Quitarlas todas, y Fn nunca.
     for _ in range(3): t.click("#snapPairs button[aria-pressed=true]")
-    assert pressed() == [] and "elige 2 teclas" in t.inner_text("#snapNote")
+    assert pressed() == [] and "Elige dos teclas" in t.inner_text("#snapNote")
     t.click("#keysNone"); t.click(".key[data-code=Fn]"); t.click(".key[data-code=KeyM]"); t.click("#snapJoin")
     assert "Fn no puede" in t.inner_text("#msg") and pressed() == []
     save(); assert not any(column(7)[slot(c)] & 7 for c in want), app.state()
@@ -724,7 +807,7 @@ def fn_y_laptop(app):
 
     # Lo que trae Fn de fábrica se ve con su nombre, y nada cuenta como cambiado.
     assert seen() == ["true", "false"] and note("F12") == ""
-    t.click("#taWithFn"); assert seen() == ["false", "true"] and t.inner_text("#viewTitle") == "Qué hace cada tecla con Fn"
+    t.click("#taWithFn"); assert seen() == ["false", "true"] and t.inner_text("#viewTitle") == "Teclas con Fn"
     named = {c: note(c) for c in ("Escape", "F1", "F3", "F8", "F10", "F12", "MetaLeft", "Backspace", "Backslash", "ArrowUp", "KeyO", "KeyP", "KeyA", "Space")}
     assert named == {"Escape": "Reset", "F1": "Brillo −", "F3": "Calc.", "F8": "Play", "F10": "Mudo", "F12": "Vol +", "MetaLeft": "Bloq Win", "Backspace": "Ahorro", "Backslash": "Efecto",
                      "ArrowUp": "Luz +", "KeyO": "Fin", "KeyP": "Insert", "KeyA": "", "Space": ""}, named
@@ -852,7 +935,7 @@ def programas(app):
     top = t.evaluate("programs[1].nombre"); assert now() == f"Hace: Abrir {top}." and links() == {first: (0x7C, 6), top: (0x7D, 6)}
     pick("F11"); find(); t.fill("#prSearch", first); t.locator("#prList").get_by_text(first, exact=True).first.click(); closed()   # Ya estaba: usa el mismo.
     assert now() == f"Hace: Abrir {first}." and len(links()) == 2 and t.evaluate("programs.length") == 2
-    t.click("#taWithFn"); pick("KeyB"); t.locator("#list").get_by_text(first, exact=True).first.click(); assert now() == f"Hace: Abrir {first}."
+    t.click("#taWithFn"); pick("KeyB"); t.evaluate("$('list').querySelectorAll('details')[0].open=true"); t.locator("#list").get_by_text(first, exact=True).first.click(); assert now() == f"Hace: Abrir {first}."
     t.click("#taAlone")
 
     # Un archivo; otro con el mismo nombre; el primero otra vez; un acceso directo con su propia tecla; y cancelar el cuadro de Windows.
@@ -976,13 +1059,14 @@ def macros(app):
     # Ponerla en tres teclas, una por modo. Usa la tecla entera.
     t.click("#maUse"); assert t.evaluate("tab") == "teclas" and "«Buen juego»" in t.inner_text("#msg"); app.until("keys!==null"); app.settled()
     for code, mode, says in (("F8", "0", ""), ("F9", "1", ", hasta volver a pulsarla"), ("F10", "2", ", mientras la mantienes")):
-        tap(code); assert t.is_hidden("#taMacro"); t.click("#list [data-id=macro-2]"); t.select_option("#taMacro", mode)
+        # La primera ya la pide la pestaña Macros: basta con tocar la tecla.
+        tap(code); assert t.is_visible("#taMacro") == (code == "F8"); t.click("#list [data-id=macro-2]"); t.select_option("#taMacro", mode)
         assert t.inner_text("#taNow") == f"Hace: Buen juego{says}." and t.is_hidden("#taRole") and t.get_attribute("#list [data-id=macro-2]", "aria-current") == "true"
     tap("F7"); t.select_option("#taRole", "3"); t.click("#list [data-id=macro-0]"); assert t.inner_text("#taNow") == "Hace: Macro 1."; t.click("#taReset")
     save(); saved = base64.b64decode(app.device()["SavedActions"][0]); slot = lambda code: t.evaluate("c=>items.find(k=>k.code===c).slot", code)
     assert [list(saved[slot(c) * 4:][:4]) for c in ("F7", "F8", "F9", "F10")] == [[0, 0, 0x40, 0], [9, 0, 2, 0], [9, 1, 2, 0], [9, 2, 2, 0]], app.state()
     time.sleep(.6); app.close(); t = app.open(); app.until("keys!==null"); app.settled()          # Sin abrir Macros, Teclas ya sabe cuáles hay y cómo se llaman.
-    assert t.locator("#list [data-id^=macro-]").all_inner_texts() == ["Macro 1", "Macro 2", "Buen juego"] and t.get_attribute(".key[data-code=F8]", "data-note") == "Buen juego"
+    assert t.locator("#list [data-id^=macro-]").all_text_contents() == ["Macro 1", "Macro 2", "Buen juego"] and t.get_attribute(".key[data-code=F8]", "data-note") == "Buen juego"
     t.click("#list [data-id=macro]"); assert t.evaluate("tab") == "macros"; app.until("macros!==null"); app.settled()
     open_(2); assert t.input_value("#maName") == "Buen juego" and steps() == mine and t.is_enabled("#maUse")
 
@@ -1056,7 +1140,7 @@ def perfiles(app):
     assert t.locator("#list small").all_inner_texts() == ["Se usa ahora"] and app.state() == "Usas el perfil 1" and "4000 veces" in t.inner_text("#stateText") and t.is_disabled("#apply")
     assert note("KeyW") == "0,45" and t.evaluate("board.inert") and t.is_hidden("#restoreKeys")
     t.fill("#peName", "Juego"); t.click("#list [data-id='2']"); assert t.input_value("#peName") == "" and note("KeyW") == "" and "úsalo" in t.inner_text("#note")
-    t.fill("#peName", "Escribir"); assert t.locator("#list button").all_inner_texts()[:2] == ["Juego\nSe usa ahora", "Escribir\nPerfil 2"], t.locator("#list button").all_inner_texts()
+    t.fill("#peName", "Escribir"); assert t.locator("#list button > span").all_inner_texts()[:2] == ["Juego\nSe usa ahora", "Escribir\nPerfil 2"], t.locator("#list button > span").all_inner_texts()
 
     # Con cambios sin guardar se avisa. Cancelar no cambia nada.
     app.tab("pulsacion"); t.click("#list [data-id='1']"); t.click("#kpQuick button:nth-child(3)"); app.tab("teclas"); pick("KeyT"); t.click("#list [data-id=nada]")
@@ -1064,7 +1148,7 @@ def perfiles(app):
     assert "Escribir" in t.inner_text("#qTitle") and "5 teclas" in t.inner_text("#qText"); t.click("#qButtons button:nth-child(1)")
     assert app.device()["Writes"] == 0 and t.evaluate("drafts.pulsacion.size+drafts.teclas.size") == 5
     use(2, sure=True); assert t.evaluate("drafts.pulsacion.size+drafts.teclas.size") == 0 and app.state() == "Usas el perfil 2, Escribir" and "Ya usas" in t.inner_text("#msg")
-    assert t.locator("#list button").all_inner_texts()[:2] == ["Juego\nPerfil 1", "Escribir\nSe usa ahora"] and app.device()["Writes"] == 1
+    assert t.locator("#list button > span").all_inner_texts()[:2] == ["Juego\nPerfil 1", "Escribir\nSe usa ahora"] and app.device()["Writes"] == 1
 
     # Lo que se cambia en el 2 no aparece en el 1, ni al revés.
     app.tab("pulsacion"); assert app.state() == "Teclas guardadas en el perfil 2, Escribir" and note("KeyW") == "0,45"
@@ -1082,7 +1166,7 @@ def perfiles(app):
     t.click("#restoreKeys"); t.click("#question .primary"); app.settled(); app.tab("pulsacion"); t.click("#restoreKeys"); t.click("#question .primary"); app.settled()
     assert (keys_of(2), duties(2)) == (before["SavedKeys"], before["SavedActions"][1]) and (keys_of(1), duties(1)) == first and app.files("Respaldos") == ["acciones-perfil-1.json", "teclas-perfil-1.json"], app.state()
     time.sleep(.6); app.close(); t = app.open(); app.tab("perfiles"); ready(2)
-    assert t.locator("#list button").all_inner_texts() == ["Juego\nPerfil 1", "Escribir\nSe usa ahora", "Perfil 3", "Perfil 4"] and app.state() == "Usas el perfil 2, Escribir"
+    assert t.locator("#list button > span").all_inner_texts() == ["Juego\nPerfil 1", "Escribir\nSe usa ahora", "Perfil 3", "Perfil 4"] and app.state() == "Usas el perfil 2, Escribir"
 
     # Las siete frecuencias, tres de ellas guardadas, y la de antes a la vista hasta que se vuelve a ella.
     assert [int(v) for v in t.evaluate("[...$('peRate').options].map(o=>o.value)")] == [8000, 4000, 2000, 1000, 500, 250, 125] and t.input_value("#peRate") == "4000" and t.is_disabled("#peRateSave")
@@ -1240,6 +1324,8 @@ def pintar(app):
     # Las explicaciones de todos los apartados se abren, caben en la ventana y se cierran.
     for name in TABS:
         app.tab(name); assert len(t.inner_text("#what")) > 40, name
+        if name == "teclas":                            # Sin tecla elegida se ven las ideas.
+            app.until("keys!==null"); app.settled(); t.click(".key[data-code=KeyG]")
         for i in range(t.locator(f".deck[data-tab={name}] .why").count()):
             t.locator(f".deck[data-tab={name}] .why").nth(i).click()
             assert t.evaluate("(r=>$('why').matches(':popover-open')&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight)($('why').getBoundingClientRect())"), (name, i)
@@ -1335,6 +1421,13 @@ def dibujo(app):
     t.evaluate("presses=[]"); t.click(".key[data-code=KeyP]")
     assert t.evaluate("presses.map(([k])=>k.code)") == ["KeyP"] and t.evaluate(check) == []
     assert t.evaluate("getComputedStyle(items.find(k=>k.code==='KeyW').b,'::after').display") == "none"
+    # Al cambiar el tamaño de la ventana, cada pestaña conserva sus luces.
+    app.tab("pulsacion"); app.until("keys!==null"); app.settled()
+    for name in ("pulsacion", "perfiles", "teclas", "probar"):
+        app.tab(name); app.settled(); colors = t.evaluate("items.map(k=>k.display).join()"); t.set_viewport_size({"width": 1100, "height": 720}); time.sleep(.3)
+        assert t.evaluate("items.map(k=>k.display).join()") == colors and not [b for b in t.evaluate(check) if "color" in b], name   # En Perfiles y Probar el dibujo no recibe clics.
+        t.set_viewport_size({"width": 1284, "height": 781}); time.sleep(.2)
+    app.tab("efectos")
     t.click("#list button[data-id='4']")
     assert t.evaluate("board.inert") and t.evaluate(check.replace("if(document.elementFromPoint(x,y)!==k.b)bad.push(k.code+' clic');", "")) == []
     heights = set()
@@ -1586,7 +1679,7 @@ def seguridad(app):
 
 
 # Los más largos primero. Se puede elegir: e2e.py "ruta" disenos seguridad
-GROUPS = [en_vivo_interrumpido, perfiles, macros, fn_y_laptop, programas, efectos, en_vivo, musica_y_pantalla, movimiento, pintar,
+GROUPS = [en_vivo_interrumpido, perfiles, perfiles_listos, probar, macros, fn_y_laptop, programas, efectos, en_vivo, musica_y_pantalla, movimiento, pintar,
           pulsacion, ajustes_y_snapkey, doble_funcion, teclas, animacion_y_minimizar, disenos, interrupciones, ventana, memoria, problemas,
           guardar_y_volver, cambiar_imagen, archivos, dibujo, seguridad]
 GROUPS = [g for g in GROUPS if not sys.argv[2:] or g.__name__ in sys.argv[2:]]

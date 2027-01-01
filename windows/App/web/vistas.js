@@ -11,12 +11,28 @@ const isDark=frame=>frame.every(v=>v===0);
 const show=(id,visible)=>{$(id).hidden=!visible};
 const percent=v=>Math.round(v*100)+' %';
 
+// Mezclas con nombre, las mismas en Movimiento y en Música.
+const mixes=[
+  ['Aurora',['#00ff9d','#00b7ff','#2a3bff','#7a4dff']],['Anochecer',['#1b2bff','#7a2bff','#ff3b8a','#ff7a3a']],['Atardecer',['#ffcb47','#ff6a1f','#ff2e7e','#8a2bff']],
+  ['Fuego',['#ff2200','#ff7a18','#ffcb47']],['Hielo',['#00d5ff','#3d5bff','#dff6ff']],['Mar',['#0047ff','#00c2ff','#00ffd0']],['Verdes',['#0c9a35','#2bff3a','#b6ff2e']],
+  ['Neón',['#ff3df2','#00e5ff','#7a4dff']],['Sakura',['#ff2e7e','#ff8ac0','#ffd6e8']],['EITO',['#ff182e','#ffcb47']]
+];
+const oneColor=['#ff182e','#ff7a18','#ffcb47','#47f694','#00d5ff','#3d5bff','#915aff','#ff5bc4','#ffffff','#b6ff2e','#00ffa3','#0047ff','#ff2e7e'];
+const gradient=colors=>'linear-gradient(90deg,'+colors.concat(colors.length>1?[]:colors).join()+')';
+function fillMixes(id,pick){
+  for(const [name,colors] of mixes){
+    const b=document.createElement('button');b.className='mix';b.title=name;b.textContent=name;b.dataset.mix=colors.join();b.style.setProperty('--mix',gradient(colors));
+    b.onclick=()=>pick(colors);$(id).append(b);
+  }
+}
+const markMixes=(id,colors)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',Boolean(colors)&&b.dataset.mix===colors.join())};
+
 // Lo último que se eligió. Se guarda en ajustes.json y se revisa al abrir.
 const prefs={
   tab:'disenos',animar:null,
   efecto:{id:4,velocidad:2,brillo:4,opcion:0,arcoiris:true,color:'#ffcb47'},
   movimiento:{estilo:'mezcla',arcoiris:false,colores:['#ff182e','#ffcb47'],velocidad:5,brillo:4,wasd:false},
-  musica:{estilo:'barras',arcoiris:true,color:'#ffcb47',sensibilidad:0,brillo:4,wasd:false},
+  musica:{estilo:'barras',arcoiris:true,color:'#ffcb47',sensibilidad:0,brillo:4,wasd:false,paleta:null},
   pantalla:{estilo:'destaca',pantalla:'',viveza:.5,suavidad:.35,brillo:1},
   // Los nombres que pusiste, y qué macros tenían algo la última vez que se leyeron.
   macros:Array(8).fill(''),llenas:Array(8).fill(false),perfiles:Array(4).fill(''),
@@ -33,7 +49,7 @@ function readPrefs(text){
   take(prefs.movimiento,saved?.movimiento,{estilo:v=>Boolean(motionOf(v)),arcoiris:flag,colores:v=>Array.isArray(v)&&inRange(v.length,1,4)&&v.every(color),
     wasd:flag,velocidad:v=>Number.isInteger(v)&&inRange(v,1,10),brillo:v=>step(v)&&v>0});
   take(prefs.musica,saved?.musica,{estilo:v=>musicStyles.some(s=>s.id===v),arcoiris:flag,color,
-    wasd:flag,sensibilidad:v=>Number.isInteger(v)&&inRange(v,-4,4),brillo:v=>step(v)&&v>0});
+    paleta:v=>v===null||Array.isArray(v)&&inRange(v.length,2,4)&&v.every(color),wasd:flag,sensibilidad:v=>Number.isInteger(v)&&inRange(v,-4,4),brillo:v=>step(v)&&v>0});
   take(prefs.pantalla,saved?.pantalla,{estilo:v=>screenStyles.some(s=>s.id===v),pantalla:v=>typeof v==='string'&&v.length<64,viveza:unit,suavidad:unit,brillo:level});
 }
 let savingPrefs=null;
@@ -58,8 +74,14 @@ const musicStyles=[
   {id:'fiesta',name:'Fiesta',text:'Cambia de dibujo cada ocho golpes.'},
   {id:'rombo',name:'Rombo',text:'Un rombo crece desde el centro con el volumen.'},
   {id:'colores',name:'Color por golpe',text:'Todo el teclado cambia de color con cada golpe.'},
-  {id:'tono',name:'Color por tono',text:'Todo el teclado toma un color: rojo con los graves, violeta con los agudos.'}
+  {id:'tono',name:'Color por tono',text:'Todo el teclado toma un color: rojo con los graves, violeta con los agudos.'},
+  {id:'suave',name:'Colores suaves',text:'Los colores pasan sin prisa y brillan con la música.'}
 ];
+// Con todas las teclas del mismo color, ese color puede ir cambiando entre varios. Las figuras solo admiten arcoíris o uno.
+const musicOne=style=>['colores','tono','suave'].includes(style);
+const musicSkies=[['Aurora','suave'],['Anochecer','suave'],['Atardecer','colores'],['Fuego','colores'],['Mar','tono']].map(([name,estilo],n)=>
+  ({id:'s'+n,name,text:{suave:'Los colores pasan sin prisa y brillan con la música.',colores:'Cada golpe trae otro de sus colores.',tono:'El color cambia con el tono: graves y agudos.'}[estilo],set:{estilo,paleta:mixes.find(m=>m[0]===name)[1]}}));
+const musicSky=()=>musicSkies.find(s=>s.set.estilo===prefs.musica.estilo&&s.set.paleta.join()===prefs.musica.paleta?.join());
 const screenStyles=[
   {id:'destaca',name:'Color que destaca',text:'Todo el teclado toma el color más vivo de la pantalla.'},
   {id:'promedio',name:'Color promedio',text:'Todo el teclado toma la mezcla de lo que hay en pantalla.'}
@@ -69,7 +91,7 @@ const blend=(colors,at)=>{
   return hex(a.map((v,n)=>v+(b[n]-v)*(place-i)));
 };
 // Con WASD siempre encendidas también se quedan las que hay debajo o a su izquierda: el teclado dibuja columnas y filas enteras.
-const musicWasd=style=>!['espejo','golpe','rombo','colores','tono'].includes(style);
+const musicWasd=style=>!['espejo','golpe','rombo','colores','tono','suave'].includes(style);
 const wasdKeys=Array.from('WASD',l=>items.find(k=>k.code==='Key'+l));
 const wasdLit=(k,columns)=>wasdKeys.some(w=>columns?w.col===k.col&&k.row>=w.row:w.row===k.row&&k.col<=w.col);
 // Ejemplo quieto para las miniaturas y la pausa, con el mismo dibujo que hace el teclado (LivePicture.cs).
@@ -78,11 +100,11 @@ function musicSample(style){
   const heights=[6,5,6,4,5,3,4,5,3,2,4,3,2,3,1,2],lengths={espejo:[2,3,3,5,6,8],filas:[4,6,5,8,10,12],golpe:[5,5,5,5,5,5],rombo:[2,4,6,6,4,2],medidor:[10,10,10,10,10,10]}[style];
   const columns={barras:heights,montana:[1,1,2,3,3,5,5,6,6,5,5,3,3,2,1,1],eco:[1,3,2,1,4,5,3,6,6,3,5,4,1,2,3,1],valle:[6,6,5,5,3,3,2,1,1,2,3,3,5,5,6,6],picos:[6,6,5,5,5,4,4,4,3,3,3,2,2,2,1,1],
     apagon:[1,2,1,3,2,4,3,2,4,5,3,4,5,4,6,5],chispas:[0,6,0,2,5,0,0,4,0,6,1,0,3,0,5,0],oleada:[1,2,4,5,6,5,4,2,1,2,4,5,6,5,4,2],fiesta:[6,3,5,2,4,6,1,5,3,6,2,4,5,1,6,3]}[style];
-  const one=['colores','tono'].includes(style);
+  const one=musicOne(style),tint=one&&prefs.musica.paleta?rgb(toLight(prefs.musica.paleta[1])).map(v=>v/255):null;
   items.forEach((k,i)=>{
     const side=columns||one||['filas','medidor'].includes(style)?k.col:Math.max(7-k.col,k.col-8);
     if(!one&&!(prefs.musica.wasd&&musicWasd(style)&&wasdLit(k,Boolean(columns)))&&(columns?columns[k.col]<6-k.row:side>=lengths[k.row]))return;
-    (base??(one?style==='tono'?[.4,0,1]:[1,.3,0]:wheel(-21*side))).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
+    (tint??base??(one?style==='tono'?[.4,0,1]:[1,.3,0]:wheel(-21*side))).forEach((v,n)=>{out[i*3+n]=Math.round(255*(v*brillo/4)**(1/lightCurve))});
   });
   return out;
 }
@@ -113,11 +135,13 @@ const views={
     text:()=>comboNow()?.text??effectOf(prefs.efecto.id).text
   },
   musica:{
-    list:'Música',pick:'Elige un estilo',items:()=>[['',musicStyles.map(s=>({...s,leds:()=>ledsFrom(musicSample(s.id))}))]],
-    current:()=>prefs.musica.estilo,choose:id=>{prefs.musica.estilo=id},
-    text:()=>musicStyles.find(s=>s.id===prefs.musica.estilo).text,
+    list:'Música',pick:'Elige un estilo',items:()=>[['Listos para poner',musicSkies.map(s=>({...s,strip:band(s.set.paleta)}))],
+      ...[['Figuras, en arcoíris o un color',s=>!musicOne(s.id)],['Todo el teclado, con tus colores',s=>musicOne(s.id)]].map(([group,test])=>[group,musicStyles.filter(test).map(s=>({...s,leds:()=>ledsFrom(musicSample(s.id))}))])],
+    current:()=>musicSky()?.id??prefs.musica.estilo,choose:id=>{const sky=musicSkies.find(s=>s.id===id);if(sky)Object.assign(prefs.musica,sky.set);else prefs.musica.estilo=id},
+    text:()=>musicSky()?.text??musicStyles.find(s=>s.id===prefs.musica.estilo).text,
     content:()=>({tipo:'musica',estilo:prefs.musica.estilo,color:prefs.musica.arcoiris?null:toLight(prefs.musica.color),
-      sensibilidad:2**(prefs.musica.sensibilidad/2),brillo:prefs.musica.brillo,wasd:prefs.musica.wasd})
+      sensibilidad:2**(prefs.musica.sensibilidad/2),brillo:prefs.musica.brillo,wasd:prefs.musica.wasd,
+      paleta:musicOne(prefs.musica.estilo)?prefs.musica.paleta?.map(toLight)??null:null})
   },
   pantalla:{
     list:'Pantalla',pick:'Elige un estilo',items:()=>[['',screenStyles.map(s=>({...s,leds:()=>ledsFrom(screenSample(s.id))}))]],
@@ -151,6 +175,8 @@ function drawGuest(){
   items.forEach((k,i)=>{k.display=colorAt(frame,i)});
   painter.paint();
 }
+// Lo mismo que se veía, por ejemplo al cambiar el tamaño de la ventana.
+function repaint(){if(inKeys())drawKeys();else if(tab==='probar')drawTry();else drawGuest()}
 const seconds=()=>performance.now()/1000;
 const sentence=Array.from('EITOWASD');
 function press(k){presses.push([k,effectTime()]);if(!playing)drawEffect()}
@@ -180,7 +206,7 @@ async function beat(run){
 function restartBoard(){
   clearTimeout(beating);const run=++drawRun;
   if(tab==='disenos'||document.hidden)return;
-  if(inKeys()){drawKeys();return}
+  if(inKeys()||tab==='probar'){repaint();return}
   if(tab==='memoria'){const all=pictures();frame=all?asSeen(all[memorySlot]):new Uint8Array(240);drawGuest();return}
   if(playing)beat(run);
   else if(tab==='efectos')drawEffect();
@@ -191,6 +217,7 @@ document.addEventListener('visibilitychange',restartBoard);
 
 function tellNote(seen={}){
   if(inKeys()){$('note').textContent=keysNote();return}
+  if(tab==='probar'){$('note').textContent=tryNote();return}
   const still=tab==='memoria'||(tab==='efectos'&&prefs.efecto.id===1);
   $('play').disabled=still;
   $('note').textContent=!playing&&!still?'En pausa. Pulsa Reanudar para verlo moverse.':tab==='efectos'?effectOf(prefs.efecto.id).reactive?'Pulsa teclas del dibujo para probarlo.':'Así se verá en tu teclado.':
@@ -201,30 +228,43 @@ function tellNote(seen={}){
 
 function renderList(){
   const v=view();
-  $('listTitle').textContent=v.pick??v.list;
-  $('list').replaceChildren(...v.items().flatMap(([group,list])=>[
-    ...(group?[Object.assign(document.createElement('h3'),{textContent:group})]:[]),
-    ...list.map(item=>{
+  $('list').replaceChildren(...v.items().flatMap(([group,list,fold,icon])=>{
+    const buttons=list.map(item=>{
       const b=document.createElement('button'),label=document.createElement('span');
       label.textContent=item.name;if(item.note)label.append(Object.assign(document.createElement('small'),{textContent:item.note}));
-      if(item.strip)b.append(strip(item.strip));else if(item.leds)b.append(thumb(item.leds()));b.append(label);b.dataset.id=item.id;
+      if(item.icon)b.append(tile(...item.icon));else if(item.strip)b.append(strip(item.strip));else if(item.leds)b.append(thumb(item.leds()));b.append(label);b.dataset.id=item.id;
       b.onclick=()=>{v.choose(item.id);if(inKeys()){changed();return}playing=playing||prefs.animar!==false;changed()};
       return b;
-    })]));
+    });
+    if(!group)return buttons;
+    if(!fold)return [Object.assign(document.createElement('h3'),{textContent:group}),...buttons];
+    // Un tema plegado: se abre uno cada vez.
+    const box=document.createElement('details'),head=document.createElement('summary'),label=document.createElement('span');
+    label.textContent=group;label.append(Object.assign(document.createElement('small'),{textContent:fold}));
+    head.append(tile(...icon),label);box.append(head,...buttons);box.dataset.group=group;box.open=openGroup===group;
+    box.ontoggle=()=>{
+      if(box.open){openGroup=group;for(const other of $('list').querySelectorAll('details'))if(other!==box)other.open=false}
+      else if(openGroup===group)openGroup='';
+    };
+    return [box];
+  }));
   markList();
 }
+let openGroup='';
 function markList(){
+  const {pick,list}=view();$('listTitle').textContent=(typeof pick==='function'?pick():pick)??list;
   for(const b of $('list').querySelectorAll('button')){
     const current=b.dataset.id===String(view().current());
     b.setAttribute('aria-current',current);
-    if(current)b.scrollIntoView({block:'nearest'});
+    if(current&&b.offsetParent)b.scrollIntoView({block:'nearest'});
   }
 }
 
 // Muestra los valores elegidos en los controles.
 function showControls(){
   const e=effectOf(prefs.efecto.id),fx=prefs.efecto,mu=prefs.musica,sc=prefs.pantalla;
-  if(inKeys()){showKeyControls();return}
+  if(inKeys()){showKeyControls();showGuide();return}
+  if(tab==='probar'){showTry();return}
   if(tab==='efectos'){
     const plain=e.color===false;
     $('fxRainbow').setAttribute('aria-checked',plain||fx.arcoiris);$('fxSingle').setAttribute('aria-checked',!plain&&!fx.arcoiris);
@@ -236,9 +276,10 @@ function showControls(){
     $('fxLevel').value=fx.brillo;$('fxLevelText').textContent=fx.brillo*25+' %';
   }else if(tab==='movimiento')showMovement();
   else if(tab==='musica'){
-    $('muRainbow').setAttribute('aria-checked',mu.arcoiris);$('muSingle').setAttribute('aria-checked',!mu.arcoiris);
+    const mix=musicOne(mu.estilo)?mu.paleta:null;markMixes('muMixes',mix);
+    $('muRainbow').setAttribute('aria-checked',!mix&&mu.arcoiris);$('muSingle').setAttribute('aria-checked',!mix&&!mu.arcoiris);
     $('muColor').value=mu.color;$('muSingle').style.setProperty('--chip',mu.color);
-    for(const dot of $('muDots').children)dot.setAttribute('aria-pressed',!mu.arcoiris&&dot.title===mu.color);
+    for(const dot of $('muDots').children)dot.setAttribute('aria-pressed',!mix&&!mu.arcoiris&&dot.title===mu.color);
     $('muGain').value=mu.sensibilidad;$('muGainText').textContent=mu.sensibilidad?(mu.sensibilidad>0?'+':'−')+Math.abs(mu.sensibilidad):'Normal';
     show('muWasdRow',musicWasd(mu.estilo));$('muWasd').checked=mu.wasd;
     $('muLevel').value=mu.brillo;$('muLevelText').textContent=mu.brillo*25+' %';
@@ -263,6 +304,14 @@ function showMemory(){
     'Copia del '+new Date(b.fecha).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})+'.';
 }
 
+// Los pasos de Pulsación, Teclas y Macros, con el que toca ahora marcado.
+function showGuide(){
+  const {guide}=view();if(!guide)return;
+  const [names,now]=guide();
+  $('steps').replaceChildren(...names.map((name,i)=>{
+    const li=document.createElement('li');li.textContent=name;li.className=i<now?'done':'';if(i===now)li.setAttribute('aria-current','step');return li;
+  }));
+}
 // Algo cambió en la pestaña: lista, controles, tablero, y el teclado si lo está mostrando en vivo.
 function changed(){
   markList();showControls();
@@ -274,6 +323,8 @@ function changed(){
 }
 function openTab(name){
   if(tab!==name)stopRecording();
+  if(name!=='teclas')placing=null;
+  if(name==='probar')startTry();
   const before=tab;tab=prefs.tab=name;
   if(before!==name){chosen.clear();profileChoice=rateChoice=null;catching=apart=rapidApart=onFn=false;for(const k of items){delete k.b.dataset.note;delete k.b.dataset.rapid;k.b.classList.remove('chosen','draft')}}
   if(before!==name&&['musica','pantalla','movimiento'].includes(before))call('vista.cerrar').catch(()=>{});
@@ -283,13 +334,13 @@ function openTab(name){
     const current=b.id==='tab-'+name;b.setAttribute('aria-selected',current);b.tabIndex=current?0:-1;
   }
   say('');showWhat(name);
-  guest=name==='disenos'?null:drawGuest;
+  guest=name==='disenos'?null:repaint;
   if(name==='disenos'){clearTimeout(beating);drawRun++;board.inert=false;refresh();keepPrefs();showKeyboard();return}
   if(name==='pantalla')listScreens();
   if(name==='teclas')listPrograms();
   if(name==='movimiento'&&!motionLooks.size)loadLooks();
   renderList();changed();
-  if(inKeys())loadKeys();
+  loadKeys();
 }
 async function listScreens(){
   let screens=[];try{screens=await call('pantalla.lista')}catch{}
@@ -320,15 +371,20 @@ $('fxRainbow').onclick=()=>{prefs.efecto.arcoiris=true;renderList();changed()};
 $('fxSingle').onclick=()=>{prefs.efecto.arcoiris=false;renderList();changed()};
 const singleColor=value=>{prefs.efecto.arcoiris=false;prefs.efecto.color=value;changed()};
 $('fxColor').oninput=()=>singleColor($('fxColor').value);
-$('muRainbow').onclick=()=>{prefs.musica.arcoiris=true;renderList();changed()};
-$('muSingle').onclick=()=>{prefs.musica.arcoiris=false;renderList();changed()};
-const musicColor=value=>{prefs.musica.arcoiris=false;prefs.musica.color=value;changed()};
+$('muRainbow').onclick=()=>{prefs.musica.arcoiris=true;prefs.musica.paleta=null;renderList();changed()};
+$('muSingle').onclick=()=>{prefs.musica.arcoiris=false;prefs.musica.paleta=null;renderList();changed()};
+fillMixes('muMixes',colors=>{
+  if(!musicOne(prefs.musica.estilo)){prefs.musica.estilo='suave';say('Las figuras solo admiten arcoíris o un color. Te puse «Colores suaves», que sí usa varios.')}
+  prefs.musica.paleta=colors;renderList();changed();
+});
+const musicColor=value=>{prefs.musica.arcoiris=false;prefs.musica.paleta=null;prefs.musica.color=value;changed()};
 $('muColor').oninput=()=>musicColor($('muColor').value);
 $('fxColor').onchange=$('muColor').onchange=renderList;
-for(const [dots,pick] of [['fxDots',singleColor],['muDots',musicColor]])for(const value of ['#ff182e','#ff7a18','#ffcb47','#47f694','#00d5ff','#3d5bff','#915aff','#ff5bc4','#ffffff']){
+for(const [dots,pick] of [['fxDots',singleColor],['muDots',musicColor]])for(const value of oneColor){
   const b=document.createElement('button');b.className='dot';b.title=value;b.setAttribute('aria-label','Color '+value);
   b.style.setProperty('--color',value);b.onclick=()=>{pick(value);renderList()};$(dots).append(b);
 }
+$('fxMore').onclick=()=>{openTab('movimiento');view().choose('s0');renderList();changed();say('Aurora ya se ve en el dibujo. Pulsa Poner en el teclado, o prueba las otras.')};
 bind('fxOption',i=>{prefs.efecto.opcion=Number(i.value)});
 bind('fxSpeed',i=>{prefs.efecto.velocidad=Number(i.value)});
 bind('fxLevel',i=>{prefs.efecto.brillo=Number(i.value)});

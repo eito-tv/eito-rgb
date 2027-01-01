@@ -34,13 +34,16 @@ public enum MusicStyle
     Gem,
     /// <summary>Todo el teclado toma un color según el tono: rojo en los graves, violeta en los agudos.</summary>
     Tone,
+    /// <summary>Los colores pasan sin prisa y brillan con la música.</summary>
+    Drift,
 }
 
 /// <param name="Color">Cantidad de luz roja, verde y azul, o null para arcoíris.</param>
 /// <param name="Sensitivity">1 es lo normal.</param>
 /// <param name="Brightness">De 1 a 4, los niveles del teclado.</param>
+/// <param name="Palette">De 2 a 4 colores, en cantidad de luz, para los estilos en que todo el teclado tiene el mismo. Manda sobre Color.</param>
 /// <param name="Wasd">W, A, S y D no se apagan nunca. Solo en los estilos por columnas o que se llenan desde la izquierda.</param>
-public sealed record MusicOptions(MusicStyle Style, byte[]? Color, double Sensitivity, int Brightness, bool Wasd = false);
+public sealed record MusicOptions(MusicStyle Style, byte[]? Color, double Sensitivity, int Brightness, bool Wasd = false, byte[][]? Palette = null);
 
 /// <summary>
 /// El teclado sigue la música que suena en el PC con el modo de música del propio teclado: aquí se calculan
@@ -68,7 +71,7 @@ public sealed class MusicSource : ILiveSource
     readonly double[] _past = new double[Protocol.BandCount / 2];
     double _last = -1, _retry, _heard, _moved, _glow, _turned = double.NegativeInfinity;
     readonly double[] _held = new double[Protocol.BandCount];
-    double _tone;
+    double _tone, _drift;
     int _beats, _turn;
 
     /// <summary>Los colores por los que pasa el estilo que cambia con cada golpe, en cantidad de luz.</summary>
@@ -83,12 +86,12 @@ public sealed class MusicSource : ILiveSource
     public MusicOptions Options { get => _scene.Options; set => _scene = Check(value); }
     public byte[] Mode => _scene.Mode;
 
-    static bool OneColor(MusicStyle style) => style is MusicStyle.Colors or MusicStyle.Tone;
+    static bool OneColor(MusicStyle style) => style is MusicStyle.Colors or MusicStyle.Tone or MusicStyle.Drift;
     static int Layout(MusicStyle style) => style switch { MusicStyle.Rows or MusicStyle.Meter => 2, MusicStyle.Mirror or MusicStyle.Beat or MusicStyle.Gem => 1, _ => 0 };
 
     static Scene Check(MusicOptions options)
     {
-        if (!Enum.IsDefined(options.Style) || options.Sensitivity is not (>= .25 and <= 4) || options.Brightness is < 1 or > 4)
+        if (!Enum.IsDefined(options.Style) || options.Sensitivity is not (>= .25 and <= 4) || options.Brightness is < 1 or > 4 || options.Palette is { Length: < 2 or > 4 })
             throw new ArgumentException("Opciones de música incorrectas.");
         return new(options, OneColor(options.Style) ? Protocol.ScreenMode : Protocol.MusicMode(Layout(options.Style), options.Brightness, options.Color));
     }
@@ -134,22 +137,26 @@ public sealed class MusicSource : ILiveSource
         // La luz sube y baja despacio: el golpe se nota en el color, no en un destello.
         var level = Math.Min(1, Loudness(analyzer) * options.Sensitivity * Gain);
         _glow += (level - _glow) * Math.Min(1, elapsed / .25);
-        var color = options.Color ?? Turns[_turn % Turns.Length];
+        var (turns, own) = (options.Palette ?? Turns, options.Palette is null ? options.Color : null);
+        var color = own ?? turns[_turn % turns.Length];
+        if (options.Style == MusicStyle.Drift && own is null) color = Between(turns, _drift += Math.Clamp(elapsed, 0, .25) * (.1 + .5 * _glow));
         if (options.Style == MusicStyle.Tone)
         {
             // El color va hacia el tono que más pesa, sin saltos.
             double sum = 0, weight = 0;
             for (var band = 0; band < MusicAnalyzer.BandCount; band++) (sum, weight) = (sum + band * analyzer.Levels[band], weight + analyzer.Levels[band]);
             if (weight > .05) _tone += (sum / weight / (MusicAnalyzer.BandCount - 1) - _tone) * Math.Min(1, elapsed / .35);
-            if (options.Color is null)
-            {
-                var place = Math.Clamp(_tone, 0, 1) * (Turns.Length - 2);
-                var (low, high) = (Turns[(int)place], Turns[(int)place + 1]);
-                color = [.. low.Zip(high, (a, b) => (byte)double.Lerp(a, b, place % 1))];
-            }
+            // Del arcoíris no se usa el último, que vuelve al rojo.
+            if (own is null) color = Between(turns, Math.Clamp(_tone, 0, 1) * (turns.Length - (options.Palette is null ? 2 : 1)));
         }
-        var light = (.12 + .88 * _glow) * (options.Color is null || options.Style == MusicStyle.Tone || _turn % 2 == 0 ? 1 : .45) * options.Brightness / Effect.MaxLevel * (analyzer.Quiet > 1.5 ? 0 : 1);
+        var light = (.12 + .88 * _glow) * (own is null || options.Style != MusicStyle.Colors || _turn % 2 == 0 ? 1 : .45) * options.Brightness / Effect.MaxLevel * (analyzer.Quiet > 1.5 ? 0 : 1);
         return Protocol.ScreenColor((byte)(color[0] * light), (byte)(color[1] * light), (byte)(color[2] * light));
+    }
+
+    static byte[] Between(byte[][] colors, double place)
+    {
+        var (from, to) = (colors[(int)place % colors.Length], colors[((int)place + 1) % colors.Length]);
+        return [.. from.Zip(to, (a, b) => (byte)double.Lerp(a, b, place % 1))];
     }
 
     /// <summary>Lo que sube de golpe y baja poco a poco.</summary>

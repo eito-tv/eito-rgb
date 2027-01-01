@@ -39,16 +39,20 @@ Este teclado se configura desde una página web, [GearHub](https://qmk.top/v4/),
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/pulsacion.webp" alt="Rapid Trigger, activación por tecla y SnapKey del Attack Shark R82 HE"><p align="center"><b>Pulsación.</b> Los milímetros de cada tecla, Rapid Trigger y SnapKey. Con tres ajustes listos: Competitivo, Equilibrado y Escribir</p></td>
+<td width="50%"><img src="docs/img/pulsacion.webp" alt="Rapid Trigger, activación por tecla y SnapKey del Attack Shark R82 HE"><p align="center"><b>Pulsación.</b> Los milímetros de cada tecla, Rapid Trigger y SnapKey. Con cuatro ajustes listos: dos para jugar, Programar y Escribir</p></td>
 <td width="50%"><img src="docs/img/teclas.webp" alt="Cambiar lo que hace cada tecla con Fn: apagar, suspender, bloquear, cambiar de perfil"><p align="center"><b>Teclas.</b> Lo que hace cada una, sola o con Fn: otra tecla, un atajo, abrir un programa, suspender o apagar la laptop</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/disenos.webp" alt="Editor de colores tecla por tecla"><p align="center"><b>Diseños.</b> Pincel, degradados y zonas de un clic. Se guarda en el teclado como una imagen fija</p></td>
-<td><img src="docs/img/movimiento.webp" alt="Luces en movimiento con efecto de llamas"><p align="center"><b>Movimiento.</b> Cuarenta y dos luces con tus colores; diez siguen lo que tecleas. También siguen la música o la pantalla</p></td>
+<td><img src="docs/img/movimiento.webp" alt="Luces en movimiento con efecto de llamas"><p align="center"><b>Movimiento.</b> Cuarenta y tres luces, con mezclas listas como Aurora o Atardecer; once siguen lo que tecleas. También siguen la música o la pantalla</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/macros.webp" alt="Grabar una macro y ver el orden de las teclas en el dibujo"><p align="center"><b>Macros.</b> Pulsa Grabar, haz las teclas y listo. El dibujo te enseña el orden</p></td>
 <td><img src="docs/img/programa.webp" alt="Ventana completa de EITO RGB"><p align="center"><b>Todo en una ventana.</b> También los 18 efectos del teclado, sus cinco fotos, los cuatro perfiles y la frecuencia, de 125 a 8000 Hz</p></td>
+</tr>
+<tr>
+<td><img src="docs/img/probar.webp" alt="Prueba de teclas del Attack Shark R82 HE: pulsadas, ya probadas y pendientes"><p align="center"><b>Probar.</b> Cuáles estás pulsando, cuáles ya respondieron y cuántas a la vez. También mide cambio de lado, velocidad y errores al escribir</p></td>
+<td><img src="docs/img/perfiles.webp" alt="Perfiles para jugar y para programar"><p align="center"><b>Perfiles.</b> Uno para jugar y otro para programar, preparados con un clic</p></td>
 </tr>
 </table>
 
@@ -58,7 +62,7 @@ Este teclado se configura desde una página web, [GearHub](https://qmk.top/v4/),
 - **Copia antes de escribir.** El primer cambio guarda en tu PC cómo estaba todo, y **Volver a como estaban** lo recupera, también otro día.
 - **Comprueba lo que escribió.** Vuelve a leer el teclado y, si algo no coincide, avisa y no insiste.
 - **No toca el firmware ni la calibración.** El programa solo conoce una lista cerrada de órdenes.
-- **No guarda lo que escribes.** Diez luces siguen tus teclas: solo mientras las tienes puestas, la app mira qué tecla del R82 HE pulsas para mover la luz, y lo olvida a los pocos segundos.
+- **No guarda lo que escribes.** Probar solo escucha mientras ves esa pestaña. Once luces siguen tus teclas: solo mientras las tienes puestas, la app mira qué tecla del R82 HE pulsas para mover la luz, y lo olvida a los pocos segundos.
 - **Sin cuentas, sin anuncios, sin telemetría y sin conexión.** Al cerrarlo no queda nada en segundo plano.
 
 SnapKey y las macros pueden ir contra las reglas de un juego. [Counter-Strike 2 no permite](https://www.pcgamer.com/games/fps/valve-says-weve-decided-to-draw-a-clear-line-and-bans-snap-tap-keyboard-automation-from-counter-strike-2) las teclas tipo Snap Tap en sus servidores oficiales. Revisa las del tuyo.

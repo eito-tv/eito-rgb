@@ -55,10 +55,11 @@ function showKeyboard(){
   drawLeds($('shown'),on&&live?live.leds:modeLeds(kb.modo),128);
   $('check').disabled=!free;
   show('restore',Boolean(kb.respaldo)&&!on);$('restore').disabled=!free||!kb.puedeRestaurar;
-  if(inKeys())show('restore',false);
+  if(inKeys()||tab==='probar')show('restore',false);
   show('restoreKeys',inKeys()&&Boolean(keysBackup()));$('restoreKeys').disabled=!free;
   show('similar',tab==='disenos'&&(animated()||!dirty()&&Boolean(moves[selected])));
   show('stop',kb.vivo!=='off');$('stop').disabled=!free;$('stop').textContent=kb.vivo==='left'?'Recuperar la luz':'Detener';
+  if(tab==='probar'){show('apply',false);$('apply').disabled=true;return}
   if(tab==='perfiles'||tab==='macros'){
     const here=tab==='perfiles'&&profileNow()===kb.perfil,n=pending();
     show('apply',true);$('apply').textContent=tab==='macros'?(n>1?'Guardar '+n+' macros':'Guardar'):here?'Ya está puesto':'Usar este perfil';
@@ -157,7 +158,7 @@ $('restoreKeys').onclick=e=>{if(e.isTrusted)(tab==='macros'?restoreMacros:restor
 $('similar').onclick=()=>{
   const {effect,direction}=design,own=dirty()?null:moves[selected];
   if(own){
-    Object.assign(prefs.movimiento,{estilo:own[0],arcoiris:false,colores:own[1],wasd:Boolean(own[2])});
+    Object.assign(prefs.movimiento,{estilo:own[0],arcoiris:false,colores:own[1],wasd:Boolean(own[2]),velocidad:own[3]??5});
     motionLooks=new Map();openTab('movimiento');say('Es lo que más se parece a tu diseño y sí se mueve. Pulsa Poner en el teclado.');return;
   }
   if(['rainbow','rings','spiral'].includes(effect)){

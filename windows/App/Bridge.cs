@@ -416,11 +416,12 @@ sealed class Bridge
             "barras" => MusicStyle.Bars, "espejo" => MusicStyle.Mirror, "filas" => MusicStyle.Rows, "golpe" => MusicStyle.Beat,
             "montana" => MusicStyle.Mountain, "eco" => MusicStyle.Echo, "medidor" => MusicStyle.Meter, "colores" => MusicStyle.Colors,
             "valle" => MusicStyle.Valley, "picos" => MusicStyle.Peaks, "apagon" => MusicStyle.Carve, "chispas" => MusicStyle.Sparks,
-            "oleada" => MusicStyle.Swell, "fiesta" => MusicStyle.Party, "rombo" => MusicStyle.Gem, "tono" => MusicStyle.Tone,
+            "oleada" => MusicStyle.Swell, "fiesta" => MusicStyle.Party, "rombo" => MusicStyle.Gem, "tono" => MusicStyle.Tone, "suave" => MusicStyle.Drift,
             _ => throw new FormatException(),
         },
         data.GetProperty("color") is { ValueKind: not JsonValueKind.Null } color ? Bytes(Rgb(color)) : null,
-        data.GetProperty("sensibilidad").GetDouble(), data.GetProperty("brillo").GetInt32(), data.GetProperty("wasd").GetBoolean());
+        data.GetProperty("sensibilidad").GetDouble(), data.GetProperty("brillo").GetInt32(), data.GetProperty("wasd").GetBoolean(),
+        data.GetProperty("paleta") is { ValueKind: not JsonValueKind.Null } palette ? [.. palette.EnumerateArray().Take(5).Select(c => Bytes(Rgb(c)))] : null);
 
     static ScreenOptions Screen(JsonElement data) => new(
         data.GetProperty("estilo").GetString() switch { "destaca" => ScreenStyle.Standout, "promedio" => ScreenStyle.Average, _ => throw new FormatException() },
@@ -429,7 +430,7 @@ sealed class Bridge
 
     static readonly string[] MotionNames =
     [
-        "mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "amanecer", "aurora", "disco", "energia", "colores",
+        "mezcla", "respirar", "latido", "alarma", "brasas", "tormenta", "amanecer", "aurora", "disco", "energia", "colores", "viento",
         "ola", "llamas", "escaner", "gotas", "marea", "domino", "colinas", "fuente", "pulso", "horda", "ciudad", "bloques",
         "hueco", "saltos", "onda", "estela", "huella", "gemelos",
         "cortina", "rombo", "reloj", "tambor", "ojo", "ascensor", "explosion", "carrera", "escalera", "carga", "cremallera", "combo", "municion",

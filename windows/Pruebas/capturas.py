@@ -91,6 +91,15 @@ def stills(app, camera):
     t.evaluate("""putMacro({veces:1,pasos:[['Enter',300],['KeyG',250],['KeyG',500],['Enter',30]].flatMap(([k,ms])=>[[usageFrom(k),1,30],[usageFrom(k),0,ms]])})""")
     save("macros.webp", camera.panel("macros"), 1200); t.click("#keysDiscard")
 
+    app.tab("perfiles"); app.settled(); t.evaluate("prefs.perfiles=['Jugar','Programar','','']"); t.evaluate("renderList();changed()")
+    save("perfiles.webp", camera.panel("perfiles"), 1200)
+
+    app.tab("probar"); app.settled()
+    for key in "EITOFGHJKL": t.keyboard.down("Key" + key); time.sleep(.07); t.keyboard.up("Key" + key); time.sleep(.03)
+    for key in ("KeyW", "KeyD", "ShiftLeft"): t.keyboard.down(key)
+    save("probar.webp", camera.panel("probar"), 1200)
+    for key in ("KeyW", "KeyD", "ShiftLeft"): t.keyboard.up(key)
+
     app.tab("movimiento"); t.click("#list [data-id=llamas]"); t.click("#moRainbow"); time.sleep(1.2)
     if t.evaluate("playing"): t.click("#play")
     save("movimiento.webp", camera.panel("movimiento"), 1200)

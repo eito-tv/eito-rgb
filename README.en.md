@@ -37,23 +37,27 @@ To look around without a keyboard, run it with `--simulador`.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/pulsacion.webp" alt="Per-key actuation, Rapid Trigger and SnapKey for the Attack Shark R82 HE"><p align="center"><b>Actuation.</b> Millimetres per key, Rapid Trigger and SnapKey, with three ready-made setups</p></td>
+<td width="50%"><img src="docs/img/pulsacion.webp" alt="Per-key actuation, Rapid Trigger and SnapKey for the Attack Shark R82 HE"><p align="center"><b>Actuation.</b> Millimetres per key, Rapid Trigger and SnapKey, with four ready-made setups: two for gaming, Coding and Typing</p></td>
 <td width="50%"><img src="docs/img/teclas.webp" alt="Remapping keys and the Fn layer"><p align="center"><b>Keys.</b> Remap any key, alone or with Fn: shortcuts, open a program, sleep or shut down the PC</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/disenos.webp" alt="Per-key colour editor"><p align="center"><b>Designs.</b> Brush, gradients and one-click zones, stored in the keyboard as a still picture</p></td>
-<td><img src="docs/img/movimiento.webp" alt="Live lighting with a flames effect"><p align="center"><b>Motion.</b> Forty-two live lights with your colours; ten react to your typing. It can also follow your music or your screen</p></td>
+<td><img src="docs/img/movimiento.webp" alt="Live lighting with a flames effect"><p align="center"><b>Motion.</b> Forty-three live lights, with ready-made mixes such as Aurora or Sunset; eleven react to your typing. It can also follow your music or your screen</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/macros.webp" alt="Recording a macro"><p align="center"><b>Macros.</b> Press Record, type, done. The drawing shows the order</p></td>
 <td><img src="docs/img/programa.webp" alt="The whole EITO RGB window"><p align="center"><b>One window.</b> Plus the 18 built-in effects, the five stored pictures, four profiles and polling rate, 125 to 8000 Hz</p></td>
+</tr>
+<tr>
+<td><img src="docs/img/probar.webp" alt="Key tester for the Attack Shark R82 HE: held, tested and pending keys"><p align="center"><b>Key tester.</b> Which keys are down, which already answered and how many at once. It also times side switching, tapping speed and typing mistakes</p></td>
+<td><img src="docs/img/perfiles.webp" alt="Profiles for gaming and for coding"><p align="center"><b>Profiles.</b> One for gaming and one for coding, prepared in one click</p></td>
 </tr>
 </table>
 
 ## It looks after your keyboard
 
 - Picking or painting sends nothing to the keyboard, and saving always asks you first.
-- Ten lights react to your typing. Only while one is on, the app looks at which R82 HE key you press to move the light, and forgets it within seconds. Nothing is stored or sent.
+- The key tester listens only while you are on that tab. Eleven lights react to your typing. Only while one is on, the app looks at which R82 HE key you press to move the light, and forgets it within seconds. Nothing is stored or sent.
 - Before the first change it copies the current state to your PC, and one button brings it back.
 - It reads the keyboard again after writing. If something does not match it tells you and does not retry.
 - It never touches the firmware or the calibration. The app only knows a closed list of commands.

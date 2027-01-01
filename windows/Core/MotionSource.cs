@@ -5,7 +5,7 @@ namespace EitoRgb.Core;
 public enum MotionStyle
 {
     // Todo el teclado cambia de color a la vez.
-    Blend, Breathe, Heartbeat, Alarm, Embers, Storm, Dawn, Aurora, Disco, Energy, Steps,
+    Blend, Breathe, Heartbeat, Alarm, Embers, Storm, Dawn, Aurora, Disco, Energy, Steps, Drift,
     // Figuras que se dibujan con las 16 alturas del modo de música. Primero, columnas que suben desde abajo.
     Wave, Flames, Scanner, Drops, Tide, Domino, Hills, Fountain, Pulse, Horde, City, Blocks, Hole, Jump, Ripple, Wake, Trace, Twin,
     // Filas que se abren desde el centro.
@@ -36,7 +36,7 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
     sealed record Scene(MotionOptions Options, byte[] Mode);
 
     volatile Scene _scene = Check(options);
-    double _last = -1, _time, _stepped = double.NegativeInfinity;
+    double _last = -1, _time, _drift, _stepped = double.NegativeInfinity;
     long _step, _counted = presses?.Total ?? 0;
 
     /// <summary>Se puede cambiar desde otro hilo. El movimiento sigue desde donde iba.</summary>
@@ -46,7 +46,7 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
 
     public static bool IsFigure(MotionStyle style) => style >= MotionStyle.Wave;
     /// <summary>Se mueve con lo que se teclea.</summary>
-    public static bool FollowsKeys(MotionStyle style) => style is MotionStyle.Steps or (>= MotionStyle.Hole and <= MotionStyle.Twin) or MotionStyle.Burst or MotionStyle.Combo or MotionStyle.Ammo;
+    public static bool FollowsKeys(MotionStyle style) => style is MotionStyle.Steps or MotionStyle.Drift or (>= MotionStyle.Hole and <= MotionStyle.Twin) or MotionStyle.Burst or MotionStyle.Combo or MotionStyle.Ammo;
 
     static int Layout(MotionStyle style) => style switch { >= MotionStyle.Race => 2, >= MotionStyle.Curtain => 1, _ => 0 };
 
@@ -61,11 +61,13 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
     public byte[] Next(double seconds)
     {
         var options = _scene.Options;
-        if (_last >= 0) _time += Math.Clamp(seconds - _last, 0, .25) * Rate(options);
+        var passed = _last < 0 ? 0 : Math.Clamp(seconds - _last, 0, .25) * Rate(options);
+        _time += passed;
         _last = seconds;
         if (!FollowsKeys(options.Style)) return At(options, _time);
         var acting = presses is null || example && presses.Quiet > ExampleWait;
         var recent = acting ? example ? ExamplePresses(seconds) : [] : presses!.Recent();
+        if (options.Style == MotionStyle.Drift) return At(options, _time, recent, _drift += passed * (.12 + .75 * Excitement(recent)));
         if (options.Style != MotionStyle.Steps) return At(options, _time, recent, _time);
         // Cada tecla pasa al siguiente color, con un tope para que teclear rápido no haga parpadear todo el teclado.
         var count = acting ? (long)(seconds / ExampleEvery) : presses!.Total;
@@ -98,7 +100,7 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
         {
             MotionStyle.Blend => BlendPeriod * Math.Max(2, colors), MotionStyle.Breathe => BreathPeriod * colors, MotionStyle.Heartbeat => BeatPeriod * Math.Max(2, colors),
             MotionStyle.Alarm => AlarmPeriod * Math.Max(2, colors), MotionStyle.Storm => StormPeriod * 2,
-            MotionStyle.Dawn => DawnPeriod, MotionStyle.Disco => DiscoPeriod * 8, MotionStyle.Energy => EnergyPeriod, MotionStyle.Aurora => 14, MotionStyle.Steps => Math.Max(2, colors), _ => 5,
+            MotionStyle.Dawn => DawnPeriod, MotionStyle.Disco => DiscoPeriod * 8, MotionStyle.Energy => EnergyPeriod, MotionStyle.Aurora => 14, MotionStyle.Steps or MotionStyle.Drift => Math.Max(2, colors), _ => 5,
         };
     }
 
@@ -116,7 +118,7 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
         var pace = Rate(options);
         if (!IsFigure(options.Style))
         {
-            var light = KeyColors.ToLight(Vector3.Clamp(ColorAt(options.Style, options.Colors ?? Rainbow, options.Style == MotionStyle.Steps ? turns : time), Vector3.Zero, Vector3.One));
+            var light = KeyColors.ToLight(Vector3.Clamp(ColorAt(options.Style, options.Colors ?? Rainbow, options.Style is MotionStyle.Steps or MotionStyle.Drift ? turns : time) * (options.Style == MotionStyle.Drift ? (float)(.35 + .65 * Excitement(recent)) : 1), Vector3.Zero, Vector3.One));
             return Protocol.ScreenColor(Level(light[0]), Level(light[1]), Level(light[2]));
             byte Level(byte value) => (byte)(value * options.Brightness / 4);
         }
@@ -130,6 +132,9 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
         return Protocol.Bands(bands);
         static byte Steps(double level, int most) => (byte)Math.Round(Math.Clamp(level, 0, 1) * most);
     }
+
+    /// <summary>Cuánto se está tecleando, de 0 a 1. Sube y baja despacio para que la luz no parpadee.</summary>
+    static double Excitement(KeyPress[] recent) => Math.Min(1, recent.Sum(p => .3 * Math.Min(1, p.Age / .3) * Fade((p.Age - .3) / 2.4)));
 
     static Vector3 ColorAt(MotionStyle style, Vector3[] colors, double time)
     {
@@ -165,7 +170,7 @@ public sealed class MotionSource(MotionOptions options, KeyPresses? presses = nu
                 var load = time / EnergyPeriod % 1;
                 return load < .82 ? Mix(colors.Length == 1 ? [colors[0], colors[0]] : colors, load / .82 * (Math.Max(2, colors.Length) - 1.001)) * (float)(.05 + .95 * Math.Pow(load / .82, 1.7))
                     : Vector3.Lerp(colors[^1], Vector3.One, .4f) * (float)(.05 + .95 * Math.Exp(-(load - .82) * 26));
-            case MotionStyle.Steps:
+            case MotionStyle.Steps or MotionStyle.Drift:
                 return Mix(colors.Length == 1 ? [colors[0], colors[0] * .3f] : colors, time);
             default:
                 var window = Math.Floor(time / StormPeriod);

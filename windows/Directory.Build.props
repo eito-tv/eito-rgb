@@ -11,7 +11,7 @@
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Deterministic>true</Deterministic>
-    <Version>3.6.0</Version>
+    <Version>3.7.0</Version>
     <Company>EITO</Company>
     <Product>EITO RGB</Product>
     <Copyright>EITO</Copyright>

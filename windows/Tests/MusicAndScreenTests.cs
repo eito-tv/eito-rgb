@@ -191,6 +191,21 @@ public sealed class MusicAndScreenTests
     }
 
     [Fact]
+    public void A_palette_only_shows_its_colors()
+    {
+        // Verde y azul, sin nada de rojo, en los tres estilos de un solo color.
+        foreach (var style in new[] { MusicStyle.Colors, MusicStyle.Tone, MusicStyle.Drift })
+        {
+            var seen = new HashSet<string>();
+            using var source = new MusicSource(Options(style) with { Color = [255, 0, 0], Palette = [[0, 255, 0], [0, 0, 255]] }, () => new Sound((from, length) => Rhythm(from, length, .5)));
+            Assert.Equal(Protocol.ScreenMode, source.Mode);
+            Draw(source, 0, 8, light => { Assert.Equal(0, light[0]); seen.Add(Convert.ToHexString(light)); });
+            Assert.True(seen.Count > 10, style.ToString());
+        }
+        Assert.Throws<ArgumentException>(() => new MusicSource(Options() with { Palette = [[1, 2, 3]] }));
+    }
+
+    [Fact]
     public void Low_notes_open_the_bottom_rows()
     {
         var rows = RowLengths(Draw(new MusicSource(Options(MusicStyle.Mirror), () => new Sound((from, length) => Tone(60, from, length))), 0, 1));

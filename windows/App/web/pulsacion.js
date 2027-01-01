@@ -27,6 +27,7 @@ const whole=a=>[...a,...NOTHING,NORMAL,0];
 const savedDuty=slot=>onFn?whole(keys.fn[slot]):keys.acciones[slot];
 const duty=slot=>layerDrafts().get(slot)??savedDuty(slot);
 const held=slot=>duty(slot).slice(0,4),tapped=slot=>duty(slot).slice(4,8),role=slot=>duty(slot)[ROLE];
+let placing=null; // La macro que espera a que toques la tecla donde va.
 let half='tap'; // Con dos funciones, cuál de las dos se está eligiendo.
 const start=slot=>role(slot)===BOTH&&half==='tap'?4:0;
 const action=slot=>duty(slot).slice(start(slot),start(slot)+4);
@@ -63,13 +64,13 @@ const usageFrom=code=>usageOf[code]??(/^Key[A-Z]$/.test(code)?code.charCodeAt(3)
 const media=n=>[3,0,n&255,n>>8];
 // Acciones listas para usar: [nombre, nombre corto, acción].
 const ready=[
-  ['La laptop',[['Suspender la laptop','Suspender',[2,130,0,0]],['Apagar la laptop','Apagar',[2,129,0,0]],['Bloquear la sesión','Sesión',[0,227,15,0]]]],
+  ['La laptop',[['Suspender la laptop','Suspender',[2,130,0,0]],['Apagar la laptop','Apagar',[2,129,0,0]],['Bloquear la sesión','Sesión',[0,227,15,0]]],'Apagar o suspender',['apagar','rojo']],
   ['Sonido',[['Subir volumen','Vol +',media(0xE9)],['Bajar volumen','Vol −',media(0xEA)],['Silenciar','Mudo',media(0xE2)],['Reproducir o pausar','Play',media(0xCD)],
-    ['Canción siguiente','Sig.',media(0xB5)],['Canción anterior','Ant.',media(0xB6)],['Detener la música','Stop',media(0xB7)]]],
+    ['Canción siguiente','Sig.',media(0xB5)],['Canción anterior','Ant.',media(0xB6)],['Detener la música','Stop',media(0xB7)]],'Volumen y pausa',['sonido','turquesa']],
   ['Atajos',[['Copiar','Copiar',[0,224,6,0]],['Pegar','Pegar',[0,224,25,0]],['Cortar','Cortar',[0,224,27,0]],['Deshacer','Deshacer',[0,224,29,0]],['Guardar','Guardar',[0,224,22,0]],
     ['Recortar la pantalla','Recorte',[0,227,225,22]],['Ver el escritorio','Escritorio',[0,227,7,0]],['Cambiar de ventana','Alt Tab',[0,226,43,0]],
-    ['Administrador de tareas','Tareas',[0,224,225,41]]]],
-  ['Más controles',[['Siguiente perfil','Perfil',[8,0,3,0]],['Calculadora','Calc.',media(0x192)],['Navegador','Web',media(0x223)],['Reproductor','Música',media(0x183)],['Subir brillo de pantalla','Brillo +',media(0x6F)],['Bajar brillo de pantalla','Brillo −',media(0x70)]]]
+    ['Administrador de tareas','Tareas',[0,224,225,41]]],'Copiar, pegar, recortar',['copiar','violeta']],
+  ['Más controles',[['Siguiente perfil','Perfil',[8,0,3,0]],['Calculadora','Calc.',media(0x192)],['Navegador','Web',media(0x223)],['Reproductor','Música',media(0x183)],['Subir brillo de pantalla','Brillo +',media(0x6F)],['Bajar brillo de pantalla','Brillo −',media(0x70)]],'Brillo, perfil, web',['mas','gris']]
 ];
 const readyList=ready.flatMap(([,list])=>list);
 // Lo que ya trae el teclado con Fn. No se ofrece para otras teclas, pero se le pone nombre.
@@ -89,6 +90,8 @@ function actionName(a,short=false){
   if(a[0]===0)return a.slice(1).filter(Boolean).map(u=>(short?shortUsage.get(u):null)??usages.get(u)??'tecla '+u).join(short?' ':' + ');
   return a[0]===10&&a[1]===1?'Fn':short?'Especial':a[0]===3?'Control del PC':'Función especial';
 }
+// Si en el teclado esta tecla ya no hace lo de siempre.
+const changedKey=k=>Boolean(keys)&&!equal(keys.acciones[k.slot],whole(keys.fabrica[k.slot]));
 const isFactory=slot=>equal(duty(slot),factoryDuty(slot));
 function dutyText(v,short=false){
   const a=actionName(v.slice(0,4),short),tap=v.slice(4,8);
@@ -110,22 +113,26 @@ const keyGroups=[
 const moving=code(['KeyW','KeyA','KeyS','KeyD']);
 const acting=code([...'QERFGCVXZ'].map(c=>'Key'+c).concat([...'12345'].map(c=>'Digit'+c),['ShiftLeft','ControlLeft','Space','Tab']));
 const readySets=[
-  {id:'competitivo',name:'Competitivo',note:'Responde al mínimo roce',move:[60,20],act:[90,30],rest:[120],
-    text:'WASD responde casi al tocarla. Las demás teclas de juego, un poco después. Ideal para jugar.'},
-  {id:'equilibrado',name:'Equilibrado',note:'Rápido y con menos errores',move:[100,40],act:[140],rest:[200],
+  {id:'competitivo',name:'Jugar competitivo',icon:['rayo','rojo'],note:'Responde casi al tocarla',move:[60,20],act:[90,30],rest:[120],
+    text:'WASD responde casi al tocarla y se suelta al instante. Las demás, un poco más firmes.'},
+  {id:'equilibrado',name:'Jugar tranquilo',icon:['mando','naranja'],note:'Rápido y con menos errores',move:[100,40],act:[140],rest:[200],
     text:'Rápido para jugar, pero perdona más los roces.'},
-  {id:'escribir',name:'Escribir',note:'Sin letras de más',move:[300],act:[300],rest:[300],text:'Hay que hundir más las teclas: apoyar los dedos no escribe nada.'}
+  {id:'programar',name:'Programar',icon:['codigo','turquesa'],note:'Un roce no escribe nada',move:[360],act:[360],rest:[360],own:{CapsLock:[500],Space:[300],Backspace:[300],Enter:[300]},
+    text:'Hay que hundirlas más de la mitad, así no se te van letras. Bloq Mayús, todavía más.'},
+  {id:'escribir',name:'Escribir',icon:['lapiz','verde'],note:'Más suave que Programar',move:[300],act:[300],rest:[300],text:'Puedes apoyar los dedos sin que se escriba nada.'}
 ];
-function presetValue(p,k){
-  const [press,rapid]=moving(k)?p.move:acting(k)?p.act:p.rest,now=setting(k.slot);
+function presetValue(p,k,now=setting(k.slot)){
+  const [press,rapid]=p.own?.[k.code]??(moving(k)?p.move:acting(k)?p.act:p.rest);
   return [press,press,rapid?1:0,rapid??now[DOWN],rapid??now[UP],0,Math.min(now[BOTTOM],100),now[PARTNER]];
 }
-const presetNow=()=>keys&&readySets.find(p=>items.every(k=>equal(setting(k.slot),presetValue(p,k))));
+const presetOf=valueOf=>readySets.find(p=>items.every(k=>equal(valueOf(k.slot),presetValue(p,k,valueOf(k.slot)))));
+const presetNow=()=>keys&&presetOf(setting);
 const sameSet=(set,list)=>set.size===list.length&&list.every(v=>set.has(v));
 
 views.pulsacion={
-  list:'Ajustes listos',
-  items:()=>[['',readySets],['O elige teclas',keyGroups.map((g,i)=>({id:i,name:g.name,note:g.note,leds:()=>items.map(k=>[k.slot,g.slots.includes(k.slot)?'#ff9a1f':'#000000'])}))]],
+  list:'¿Para qué lo usas?',
+  guide:()=>[['Elige un ajuste o toca teclas','Cámbialo a tu gusto','Guarda'],drafts.pulsacion.size?2:chosen.size?1:0],
+  items:()=>[['Ajustes listos',readySets],['Elegir solo unas teclas',keyGroups.map((g,i)=>({id:i,name:g.name,note:g.note,leds:()=>items.map(k=>[k.slot,g.slots.includes(k.slot)?'#ff9a1f':'#000000'])}))]],
   current:()=>chosen.size?keyGroups.findIndex(g=>sameSet(chosen,g.slots)):presetNow()?.id,
   choose:id=>{
     chosen.clear();
@@ -135,15 +142,17 @@ views.pulsacion={
     apart=rapidApart=false;for(const k of items)put('pulsacion',k.slot,presetValue(p,k));
     say(drafts.pulsacion.size?'':'Tu teclado ya está así.');
   },
-  title:()=>'Cuánto hay que pulsar',text:()=>'El número es lo que baja cada tecla para responder. Más clara, más rápida.'
+  title:()=>'Pulsación',text:()=>''
 };
 views.teclas={
-  list:'Que la tecla haga',
-  items:()=>[['Básico',[{id:'fabrica',name:'Lo de siempre',note:'Como viene de fábrica'},{id:'nada',name:'Nada',note:'La tecla se apaga'}]],
-    ['Abrir un programa',[...programs.map(p=>({id:programAction(p).join(),name:p.nombre})),{id:'programa',name:'Elegir un programa…'}]],
-    ['Tus macros',[...prefs.llenas.flatMap((full,n)=>full?[{id:'macro-'+n,name:macroName(n)}]:[]),{id:'macro',name:'Crear una macro…'}]],
-    ...(onFn?[]:[['Dos funciones',recipes]]),
-    ...ready.map(([group,list])=>[group,list.map(([name,,a])=>({id:a.join(),name}))])],
+  pick:()=>{const [slot]=chosen;return placing!==null?'¿En qué tecla la pongo?':slot===undefined?'Primero toca una tecla':'¿Qué hace '+(onFn?'Fn + ':'')+keyName(bySlot.get(slot))+'?'},
+  guide:()=>[['Toca una tecla','Elige qué hace','Guarda'],pending()?2:chosen.size?1:0],
+  // Cada tema dice con un ejemplo lo que hay dentro.
+  items:()=>[['',[{id:'otra',icon:['tecla','oro'],name:'Ser otra tecla',note:'Por ejemplo, Caps como Ctrl'},{id:'fabrica',icon:['volver','gris'],name:'Lo de siempre',note:'Como vino de fábrica'},{id:'nada',icon:['nada','gris'],name:'Nada',note:'Para no pulsarla sin querer'}]],
+    ['Abrir un programa',[...programs.map(p=>({id:programAction(p).join(),name:p.nombre})),{id:'programa',name:'Elegir un programa…'}],'Discord, Steam, tu editor',['abrir','naranja']],
+    ['Usar una macro',[...prefs.llenas.flatMap((full,n)=>full?[{id:'macro-'+n,name:macroName(n)}]:[]),{id:'macro',name:'Crear una macro…'}],'Varias teclas en una',['macro','rosa']],
+    ...ready.map(([group,list,...more])=>[group,list.map(([name,,a])=>({id:a.join(),name})),...more]),
+    ...(onFn?[]:[['Dos cosas en una tecla',recipes,'Al tocar y al mantener',['doble','verde']]])],
   current:()=>{
     const [slot]=chosen;if(!keys||slot===undefined)return null;
     if(isMacro(action(slot)))return 'macro-'+action(slot)[2];
@@ -153,12 +162,12 @@ views.teclas={
   choose:id=>{
     if(id==='programa'){pickProgram();return}
     if(id==='macro'){openTab('macros');return}
+    if(id==='otra'){const [slot]=chosen;if(slot===undefined||locked(slot))changeDuty(duty);else{catching=true;say('Pulsa ahora en tu teclado la tecla que quieres que escriba, o búscala abajo.')}return}
     const recipe=recipes.find(r=>r.id===id);
     if(recipe)changeDuty(recipe.make);
     else assign(slot=>id==='fabrica'?factoryOf(slot):id==='nada'?NOTHING:id.startsWith('macro-')?[9,isMacro(action(slot))?action(slot)[1]:0,Number(id.slice(6)),0]:id.split(',').map(Number));
   },
-  title:()=>onFn?'Qué hace cada tecla con Fn':'Qué hace cada tecla',
-  text:()=>onFn?'Lo que hace cada tecla mientras mantienes Fn. En dorado, lo que cambiaste.':'Haz clic en una tecla y elige qué quieres que haga. En dorado, lo que cambiaste.'
+  title:()=>onFn?'Teclas con Fn':'Teclas',text:()=>''
 };
 
 // Por qué no se puede cambiar esta tecla, o nada.
@@ -200,13 +209,26 @@ const recipes=[
 
 function toggleKey(k){
   if(tab==='macros'){tapMacro(k);return}
-  if(!keys||tab==='perfiles')return;
-  if(tab==='teclas'){chosen.clear();chosen.add(k.slot);half='tap';say('')}
-  else if(!chosen.delete(k.slot))chosen.add(k.slot);
+  if(tab==='perfiles')return;
+  if(!keys){say('Primero hay que leer tus teclas. Pulsa Comprobar.');return}
+  if(tab==='teclas'){
+    chosen.clear();chosen.add(k.slot);half='tap';catching=false;say('');
+    if(placing!==null){
+      const n=placing;placing=null;assign(()=>[9,0,n,0]);
+      if(pending())say('«'+macroName(n)+'» va en '+keyName(k)+'. Pulsa Guardar.');
+    }
+    changed();
+    openCurrent();return;
+  }
+  if(!chosen.delete(k.slot))chosen.add(k.slot);
   changed();
 }
 
+// Abre el tema de la lista donde está lo que hace ahora la tecla.
+function openCurrent(){const box=$('list').querySelector('[aria-current=true]')?.closest('details');if(box)box.open=true}
+
 const nameAt=slot=>bySlot.has(slot)?keyName(bySlot.get(slot)):'otra tecla';
+const depthColor=v=>blend(depth,Math.sqrt(Math.max(0,v-20)/480));
 const depth=['#fff0a8','#ffcb47','#ff7a2a','#e8263c','#8f1438','#4a1026'];
 function drawKeys(){
   if(tab==='macros'){drawMacro();return}
@@ -215,8 +237,8 @@ function drawKeys(){
     let note='';k.display='#000000';b.dataset.rapid=b.dataset.snap='';
     if(tab==='perfiles'&&!showsProfile()){b.dataset.note='';b.title=k.label;continue}
     if(keys&&tab!=='teclas'){
-      const v=setting(slot);note=mm(v[PRESS]).replace(/(,\d\d)0$/,'$1');
-      k.display=blend(depth,Math.sqrt(Math.max(0,v[PRESS]-20)/480));
+      const v=tab==='perfiles'?keys.ajustes[slot]:setting(slot);note=mm(v[PRESS]).replace(/(,\d\d)0$/,'$1');
+      k.display=depthColor(v[PRESS]);
       b.dataset.rapid=v[RAPID]?'1':'';b.dataset.snap=v[PARTNER]>=0?'1':'';
     }else if(keys&&!isFactory(slot)){note=dutyName(slot,true);k.display=role(slot)===NORMAL&&equal(held(slot),NOTHING)?'#7a0010':'#ffcb47'}
     else if(keys&&onFn&&!equal(held(slot),NOTHING)){note=actionName(held(slot),true);k.display='#7a6330'}
@@ -237,60 +259,75 @@ function edit(fn){
 function showKeyControls(){
   if(tab==='macros'){showMacro();return}
   if(tab==='perfiles'){showProfile();return}
-  const slots=inOrder(chosen).map(k=>k.slot),on=Boolean(keys&&slots.length);
-  if(tab==='pulsacion'){
-    const some=on?slots:[],first=on?setting(slots[0]):[0,0,0,0,0,0,0,-1];
-    const differ=some.some(s=>setting(s)[PRESS]!==setting(s)[RELEASE])||apart,rapid=some.some(s=>setting(s)[RAPID]);
-    const rapidDiffer=some.some(s=>setting(s)[RAPID]&&setting(s)[DOWN]!==setting(s)[UP])||rapidApart;
-    for(const [id,i] of Object.entries(sliders)){
-      const value=on?common(some,i):null;
-      $(id).disabled=!on;$(id).value=value??first[i];$(id+'Text').textContent=!on?'':value===null?'Varios':mm(value)+' mm';
-    }
-    for(const b of $('kpQuick').children){b.disabled=!on;b.setAttribute('aria-checked',on&&common(some,PRESS)===Number(b.dataset.value))}
-    $('kpRapid').disabled=!on;$('kpRapid').checked=rapid;$('kpRapid').indeterminate=rapid&&some.some(s=>!setting(s)[RAPID]);
-    $('kpDown').disabled=!on||!rapid;$('kpUp').disabled=!on||!rapid||!rapidDiffer;$('kpRapidApart').disabled=!on||!rapid;$('kpRapidApart').checked=rapid&&rapidDiffer;
-    $('kpApart').disabled=!on;$('kpApart').checked=on&&differ;$('kpRelease').disabled=!on||!differ;
-    showPairs();
-  }else{
-    const [slot]=chosen,k=bySlot.get(slot),free=on&&!locked(slot),a=on?action(slot):NOTHING,r=on?role(slot):NORMAL;
-    const macro=on&&isMacro(held(slot)),program=on&&isProgram(a)&&programs.find(p=>p.tecla===a[3]-104);
-    $('taAlone').setAttribute('aria-checked',!onFn);$('taWithFn').setAttribute('aria-checked',onFn);
-    $('taWithFn').disabled=!keys?.fn;$('taWithFn').title=keys&&!keys.fn?'Tu teclado está en modo Mac. Pásalo a Windows para cambiar esto.':'';
-    $('taName').textContent=on?(onFn?'Fn + ':'Tecla ')+keyName(k):'Ninguna tecla elegida';
-    show('taDrop',Boolean(program));show('taRole',!macro&&!onFn);show('taMacro',macro);
-    $('taMacro').disabled=!free;if(macro)$('taMacro').value=held(slot)[1];
-    $('taNow').textContent=!on?'Pulsa en el dibujo la tecla que quieres cambiar.':locked(slot)||(r===BOTH?'Al tocarla: '+actionName(tapped(slot))+'. Al mantenerla: '+actionName(held(slot))+'.':'Hace: '+dutyName(slot)+(isFactory(slot)?', lo de siempre.':'.'));
-    $('taRole').disabled=!free||snapped(slot);$('taRole').value=r;
-    show('taHalves',r===BOTH);show('taHoldRow',r===BOTH);show('taRoleNote',r!==BOTH);
-    if(r===BOTH){
-      $('taTap').textContent='Tocar: '+actionName(tapped(slot),true);$('taHeld').textContent='Mantener: '+actionName(held(slot),true);
-      $('taTap').setAttribute('aria-checked',half==='tap');$('taHeld').setAttribute('aria-checked',half==='held');
-      $('taHold').value=duty(slot)[TIME];$('taHoldText').textContent=duty(slot)[TIME]+' ms';
-      for(const id of ['taTap','taHeld','taHold'])$(id).disabled=!free;
-    }
-    $('taRoleNote').textContent=macro?'Las veces y los pasos se cambian en la pestaña Macros.':onFn?(on&&equal(a,[10,2,0,0])?'Borra los ajustes del teclado. Si te preocupa pulsarla sin querer, ponle Nada.':'Con Fn, la tecla funciona mientras la pulsas.'):on&&snapped(slot)?'Usa SnapKey. Para darle otra función, quítaselo primero en Pulsación.':
-      {[LATCH]:'Un toque la deja pulsada y otro la suelta. Sirve para correr o caminar sin sostenerla.',[REPEAT]:'Un toque la deja repitiendo y otro la para. Algunos juegos no permiten repetir teclas solas.'}[r]??
-      'Funciona mientras la pulsas, como siempre.';
-    const parts=a[0]===0?a.slice(1).filter(Boolean):[],last=parts.at(-1),mods=parts.slice(0,-1);
-    $('taKey').value=last??'';
-    for(const m of modifiers)$(m[0]).checked=mods.includes(m[1]);
-    for(const m of modifiers)$(m[0]).disabled=!free||!last||(mods.length>=2&&!mods.includes(m[1]));
-    for(const id of ['taKey','taCatch'])$(id).disabled=!free;
-    $('taReset').disabled=!free||isFactory(slot);
-    $('taCatch').textContent=catching?'Pulsa ahora la tecla…':'Elegir pulsándola';$('taCatch').setAttribute('aria-pressed',catching);
-  }
+  if(tab==='pulsacion')showPress();else showDuty();
   $('keysNone').disabled=!chosen.size;$('keysDiscard').disabled=!pending();
+}
+// Qué significa cada número, para quien solo quiere jugar o escribir mejor.
+const pressWords=[[80,'Casi al tocarla','Lo mejor para moverte en juegos.'],[170,'Rápida','Va bien en casi todos los juegos.'],[260,'Normal','Sirve para todo.'],
+  [420,'Firme','Para escribir y programar sin errores.'],[660,'Muy firme','Hay que llegar casi al fondo.']];
+function showPress(){
+  const slots=keys?inOrder(chosen).map(k=>k.slot):[],on=slots.length>0,first=on?setting(slots[0]):[0,0,0,0,0,0,0,-1];
+  const differ=slots.some(s=>setting(s)[PRESS]!==setting(s)[RELEASE])||apart,rapid=slots.some(s=>setting(s)[RAPID]);
+  const rapidDiffer=slots.some(s=>setting(s)[RAPID]&&setting(s)[DOWN]!==setting(s)[UP])||rapidApart;
+  for(const [id,i] of Object.entries(sliders)){
+    const value=on?common(slots,i):null;
+    $(id).disabled=!on;$(id).value=value??first[i];$(id+'Text').textContent=!on?'':value===null?'Varios':mm(value)+' mm';
+  }
+  const press=on?common(slots,PRESS):null,quick=on&&rapid?common(slots,DOWN):null;
+  for(const [id,value,free] of [['kpQuick',press,on],['kpRapidQuick',quick,on&&rapid]])
+    for(const b of $(id).children){b.disabled=!free;b.setAttribute('aria-checked',value===Number(b.dataset.value))}
+  $('kpRapid').disabled=!on;$('kpRapid').checked=rapid;$('kpRapid').indeterminate=rapid&&slots.some(s=>!setting(s)[RAPID]);
+  $('kpDown').disabled=!on||!rapid;$('kpUp').disabled=!on||!rapid||!rapidDiffer;$('kpRapidApart').disabled=!on||!rapid;$('kpRapidApart').checked=rapid&&rapidDiffer;
+  $('kpApart').disabled=!on;$('kpApart').checked=on&&differ;$('kpRelease').disabled=!on||!differ;
+  // La tecla dibujada baja hasta donde responde.
+  const [,word,use]=pressWords.find(([top])=>(press??0)<=top);
+  $('kpDraw').style.setProperty('--down',(press??0)/660);$('kpDraw').style.setProperty('--glow',press===null?'#57524c':depthColor(press));
+  $('kpWord').textContent=!on?'Ninguna tecla elegida':press===null?'Cada una tiene el suyo':word;
+  $('kpSay').textContent=!on?'Elige un grupo o toca teclas.':press===null?'Mueve la barra para igualarlas.':use;
+  $('kpRapidSay').textContent=on&&!rapid?'Apagado: la tecla se suelta hasta que sube del todo.':'Levantas apenas el dedo y la tecla ya se soltó. Frenas en seco y repites más rápido.';
+  showPairs();
+}
+function showDuty(){
+  const [slot]=chosen,on=Boolean(keys)&&slot!==undefined,k=bySlot.get(slot),free=on&&!locked(slot),a=on?action(slot):NOTHING,r=on?role(slot):NORMAL;
+  const macro=on&&isMacro(held(slot)),program=on&&isProgram(a)&&programs.find(p=>p.tecla===a[3]-104);
+  $('taAlone').setAttribute('aria-checked',!onFn);$('taWithFn').setAttribute('aria-checked',onFn);
+  $('taWithFn').disabled=!keys?.fn;$('taWithFn').title=keys&&!keys.fn?'Tu teclado está en modo Mac. Pásalo a Windows para cambiar esto.':'';
+  show('taEmpty',!on);show('taIdeas',Boolean(keys)&&!onFn);for(const part of document.querySelectorAll('.needsKey'))part.hidden=!on;
+  $('taFirst').textContent=keys?'Toca en el dibujo la tecla que quieres cambiar':working?'Leyendo tus teclas':'Conecta el teclado para cambiar sus teclas';
+  $('taThen').textContent=keys?'Después eliges a la izquierda qué hace. Nada cambia en tu teclado hasta que pulses Guardar.':working?'':'Usa el cable y pulsa Comprobar, abajo a la derecha.';
+  $('taShow').replaceChildren(...on?turnsInto((onFn?'Fn + ':'')+keyName(k),dutyName(slot,true)||keyName(k)):[]);
+  $('taShow').classList.toggle('same',on&&isFactory(slot));
+  $('taName').textContent=on?(onFn?'Fn + ':'Tecla ')+keyName(k):'';
+  show('taDrop',Boolean(program));show('taRole',!macro&&!onFn);show('taMacro',macro);
+  $('taMacro').disabled=!free;if(macro)$('taMacro').value=held(slot)[1];
+  $('taNow').textContent=!on?'':locked(slot)||(r===BOTH?'Al tocarla: '+actionName(tapped(slot))+'. Al mantenerla: '+actionName(held(slot))+'.':'Hace: '+dutyName(slot)+(isFactory(slot)?', lo de siempre.':'.'));
+  $('taRole').disabled=!free||snapped(slot);$('taRole').value=r;
+  show('taHalves',r===BOTH);show('taHoldRow',r===BOTH);show('taRoleNote',r!==BOTH);
+  if(r===BOTH){
+    $('taTap').textContent='Tocar: '+actionName(tapped(slot),true);$('taHeld').textContent='Mantener: '+actionName(held(slot),true);
+    $('taTap').setAttribute('aria-checked',half==='tap');$('taHeld').setAttribute('aria-checked',half==='held');
+    $('taHold').value=duty(slot)[TIME];$('taHoldText').textContent=duty(slot)[TIME]+' ms';
+    for(const id of ['taTap','taHeld','taHold'])$(id).disabled=!free;
+  }
+  $('taRoleNote').textContent=macro?'Las veces y los pasos se cambian en la pestaña Macros.':onFn?(on&&equal(a,[10,2,0,0])?'Borra los ajustes del teclado. Si te preocupa pulsarla sin querer, ponle Nada.':'Con Fn, la tecla funciona mientras la pulsas.'):on&&snapped(slot)?'Usa SnapKey. Para darle otra función, quítaselo primero en Pulsación.':
+    {[LATCH]:'Un toque la deja pulsada y otro la suelta. Sirve para correr o agacharte sin sostenerla.',[REPEAT]:'Un toque la deja repitiendo y otro la para. Algunos juegos no lo permiten.'}[r]??'Funciona mientras la pulsas.';
+  const parts=a[0]===0?a.slice(1).filter(Boolean):[],last=parts.at(-1),mods=parts.slice(0,-1);
+  $('taKey').value=last??'';
+  for(const [id,usage] of modifiers){$(id).checked=mods.includes(usage);$(id).disabled=!free||!last||(mods.length>=2&&!mods.includes(usage))}
+  for(const id of ['taKey','taCatch'])$(id).disabled=!free;
+  $('taReset').disabled=!free||isFactory(slot);
+  $('taCatch').textContent=catching?'Pulsa ahora la tecla…':'Elegir pulsándola';$('taCatch').setAttribute('aria-pressed',catching);
 }
 function keysNote(){
   if(!keys)return '';
   const wrong=tab==='pulsacion'&&[...drafts.pulsacion].find(([,v])=>trouble(v));
   if(wrong)return keyName(bySlot.get(wrong[0]))+': '+trouble(wrong[1]);
   const list=inOrder(chosen);
-  if(tab==='teclas')return '';
-  if(tab==='macros'||tab==='perfiles')return tab==='macros'?macroHelp():showsProfile()?'Los milímetros de cada tecla en este perfil. Se cambian en Pulsación.':'Para ver y cambiar sus teclas, úsalo.';
+  if(tab==='teclas')return placing!==null?'Toca en el dibujo la tecla que va a usar «'+macroName(placing)+'».':'';
+  if(tab==='macros'||tab==='perfiles')return tab==='macros'?macroHelp():showsProfile()?'El número es cuánto baja cada tecla para responder. Se cambia en Pulsación.':'Para ver y cambiar sus teclas, úsalo.';
   const preset=!list.length&&presetNow();
   if(preset)return preset.name+': '+preset.text;
-  if(!list.length)return 'Elige un ajuste listo, un grupo de teclas o pulsa teclas en el dibujo.';
+  if(!list.length)return 'El número de cada tecla es cuánto baja para responder. Menos es más rápido.';
   return (list.length===1?'1 tecla elegida: ':list.length+' teclas elegidas: ')+list.slice(0,12).map(keyName).join(', ')+(list.length>12?'…':'');
 }
 
@@ -324,7 +361,7 @@ function showPairs(){
   const two=[...chosen];
   $('snapJoin').disabled=!keys||two.length!==2||joined(...two);
   const any=keys&&items.some(k=>setting(k.slot)[PARTNER]>=0);
-  $('snapNote').textContent=any?'Quítalo para jugar Counter-Strike 2: sus servidores te sacan de la partida.':'Al pulsar una, la otra se suelta al instante. Para otra pareja, elige 2 teclas.';
+  $('snapNote').textContent=any?'Apágalo para jugar Counter-Strike 2: sus servidores te sacan de la partida.':'¿Otra pareja? Elige dos teclas en el dibujo y únelas.';
   $('snapNote').classList.toggle('warn',Boolean(any));
 }
 $('snapJoin').onclick=()=>togglePair(...chosen);
@@ -333,11 +370,15 @@ for(const [id,i] of Object.entries(sliders))$(id).oninput=()=>{
   const n=Number($(id).value),split=$('kpApart').checked,rapidSplit=$('kpRapidApart').checked;
   edit(v=>{v[i]=n;if(i===PRESS&&!split)v[RELEASE]=n;if(i===DOWN&&!rapidSplit)v[UP]=n});
 };
-for(const [name,value] of [['Rápida',60],['Media',200],['Firme',400]]){
-  const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.dataset.value=value;b.textContent=name;b.title=mm(value)+' mm';
-  b.style.setProperty('--chip',blend(depth,Math.sqrt((value-20)/480)));
-  b.onclick=()=>{apart=false;edit(v=>{v[PRESS]=v[RELEASE]=value})};$('kpQuick').append(b);
+// Valores de un clic: [nombre, pasos de 0,005 mm, color].
+function quickValues(id,list,use){
+  for(const [name,value,tone] of list){
+    const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.dataset.value=value;b.textContent=name;b.title=mm(value)+' mm';
+    b.style.setProperty('--chip',tone);b.onclick=()=>use(value);$(id).append(b);
+  }
 }
+quickValues('kpQuick',[['Rápida',60],['Media',200],['Firme',400]].map(q=>[...q,depthColor(q[1])]),value=>{apart=false;edit(v=>{v[PRESS]=v[RELEASE]=value})});
+quickValues('kpRapidQuick',[['Máximo',20,tints.rojo],['Medio',40,tints.naranja],['Suave',80,tints.oro]],value=>{rapidApart=false;edit(v=>{v[DOWN]=v[UP]=value})});
 $('kpRapid').onchange=()=>{const on=$('kpRapid').checked;edit(v=>{v[RAPID]=on?1:0;if(on&&v[DOWN]<2)v[DOWN]=30;if(on&&v[UP]<2)v[UP]=v[DOWN]})};
 $('kpApart').onchange=()=>{apart=$('kpApart').checked;if(apart)changed();else edit(v=>{v[RELEASE]=v[PRESS]})};
 $('kpRapidApart').onchange=()=>{rapidApart=$('kpRapidApart').checked;if(rapidApart)changed();else edit(v=>{v[UP]=v[DOWN]})};
@@ -368,6 +409,13 @@ $('taRole').onchange=()=>{
   if(r===BOTH&&role([...chosen][0])===BOTH)say('Elige en la lista qué hace al mantenerla.');
   changed();
 };
+// Ideas para empezar: la tecla y lo que haría. Un clic lo deja preparado, sin guardar.
+const ideas=[['CapsLock',[0,0,224,0]],['F9',media(0xE2)],['F10',[0,227,225,22]],['F12',media(0x192)]];
+for(const [code,act] of ideas){
+  const b=document.createElement('button'),k=items.find(k=>k.code===code);b.append(...turnsInto(keyName(k),actionName(act)));
+  b.onclick=()=>{toggleKey(k);assign(()=>act);changed();openCurrent();if(pending())say('Preparado. Pulsa Guardar si te gusta, o Descartar cambios.')};
+  $('taIdeas').append(b);
+}
 const seeLayer=fn=>{if(onFn===fn)return;onFn=fn;catching=false;half='tap';say('');renderList();changed()};
 $('taAlone').onclick=()=>seeLayer(false);
 $('taWithFn').onclick=()=>seeLayer(true);
@@ -395,10 +443,10 @@ addEventListener('keyup',e=>{
 // Teclado real: leer, guardar y volver atrás.
 async function loadKeys(){
   if(tab==='macros'){loadMacros();return}
-  if(!inKeys()||keys||working||checking||kb.conexion!=='ready')return;
+  if(!(inKeys()||tab==='probar')||keys||working||checking||kb.conexion!=='ready')return; // Probar mira qué teclas cambiaste.
   working='Leyendo tus teclas';keysProblem='';showKeyboard();
   try{takeKeys(await call('teclas.consultar'))}catch(e){keysProblem=e.message}
-  finally{working='';if(inKeys())changed();else showKeyboard()}
+  finally{working='';if(inKeys()||tab==='probar')changed();else showKeyboard()}
   again();
 }
 let lastProfile=null; // El perfil de lo que hay sin guardar.

@@ -46,8 +46,8 @@ const presets=new Map([
 // Cómo se mueve cada diseño al pulsar Darle movimiento: estilo de Movimiento, colores y si WASD se queda siempre encendida.
 const moves={
   ':infectados':['horda',['#2bff3a'],true],':fuego':['llamas',['#ff4a00'],true],':hielo':['marea',['#00b7ff'],true],':neon':['disco',['#ff00b8','#00e5ff','#8a2bff']],
-  ':competitivo':['escaner',['#3d5bff'],true],':aurora':['aurora',['#00ff9d','#00b7ff','#2a3bff']],':anochecer':['aurora',['#1b2bff','#7a2bff','#ff3b8a']],
-  ':atardecer':['mezcla',['#ffcb47','#ff6a1f','#ff2e7e','#8a2bff']],':lava':['brasas',['#ff2200','#ff7a00','#ffd23a']],':toxina':['aurora',['#0c9a35','#2bff3a','#b6ff2e']],
+  ':competitivo':['escaner',['#3d5bff'],true],':aurora':['aurora',['#00ff9d','#00b7ff','#2a3bff','#7a4dff']],':anochecer':['aurora',['#1b2bff','#7a2bff','#ff3b8a','#ff7a3a']],
+  ':atardecer':['mezcla',['#ffcb47','#ff6a1f','#ff2e7e','#8a2bff'],false,4],':lava':['brasas',['#ff2200','#ff7a00','#ffd23a']],':toxina':['aurora',['#0c9a35','#2bff3a','#b6ff2e']],
   ':oceano':['ola',['#00c2ff'],true],':galaxia':['aurora',['#2a12ff','#8a2bff','#ff5bc4']],':ciberpunk':['disco',['#00e5ff','#ff00b8','#ffe100']],
   ':sakura':['respirar',['#ff2e7e','#ff8ac0']],':oro':['latido',['#ff182e','#ff9d2e']],':noche':['huella',['#ff182e'],true]
 };

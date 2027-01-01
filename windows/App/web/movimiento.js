@@ -21,6 +21,7 @@ const motionStyles=[
   {id:'combo',name:'Combo',text:'Cuanto más rápido tecleas, más se llena el teclado. Si paras, se vacía.',figure:true,typing:true},
   {id:'municion',name:'Munición',text:'Cada tecla gasta un poco de luz. Si paras, se recarga.',figure:true,typing:true},
   {id:'colores',name:'Color por tecla',text:'Cada tecla que pulsas cambia el color de todo el teclado.',typing:true},
+  {id:'viento',name:'Colores al teclear',text:'Tus colores van pasando. Cuanto más tecleas, más rápido y con más luz.',typing:true},
   {id:'ola',name:'Ola',text:'Una ola cruza el teclado de lado a lado.',figure:true},
   {id:'llamas',name:'Llamas',text:'Lenguas de fuego que suben y bajan.',figure:true},
   {id:'escaner',name:'Escáner',text:'Una luz va y viene por todo el teclado.',figure:true},
@@ -44,10 +45,13 @@ const motionStyles=[
   {id:'tambor',name:'Tambor',text:'Dos golpes de luz desde el centro.',figure:true,middle:true},
   {id:'escalera',name:'Escalera',text:'Las filas avanzan una detrás de otra.',figure:true}
 ];
-const mixes=[
-  ['EITO',['#ff182e','#ffcb47']],['Fuego',['#ff2200','#ff7a18','#ffcb47']],['Hielo',['#00d5ff','#3d5bff','#dff6ff']],['Neón',['#ff3df2','#00e5ff','#7a4dff']],
-  ['Infectados',['#0c9a35','#b6ff2e','#ff182e']],['Verdes',['#0c9a35','#2bff3a','#b6ff2e']],['Aurora',['#00ffa3','#00b7ff','#7a4dff']],['Anochecer',['#1b2bff','#7a2bff','#ff3b8a']],['Atardecer',['#ff5a1f','#ff2e7e','#6a2bff']],['Mar',['#0047ff','#00c2c7','#47f694']]
-];
+// Listos para poner: un movimiento con sus colores ya elegidos.
+const skies=[
+  ['Aurora','aurora','Aurora','Verde, celeste y violeta, como luces en el cielo.',5],['Anochecer','aurora','Anochecer','Azul que se vuelve violeta y rosa.',5],['Atardecer','mezcla','Atardecer','Amarillo, naranja y rosa que se mezclan.',4],
+  ['Mar','aurora','Mar','Azules y turquesas que van y vienen.',4],['Lava','brasas','Fuego','Rojo y naranja que tiemblan como brasas.',4],['Bosque','aurora','Verdes','Todos los tonos de verde.',4],
+  ['Aurora al teclear','viento','Aurora','La aurora corre y brilla más cuanto más tecleas.',5]
+].map(([name,estilo,mix,text,velocidad],n)=>({id:'s'+n,name,text,set:{estilo,arcoiris:false,colores:mixes.find(m=>m[0]===mix)[1],velocidad}}));
+const skyNow=()=>skies.find(s=>Object.entries(s.set).every(([k,v])=>String(prefs.movimiento[k])===String(v)));
 const motionOf=id=>motionStyles.find(s=>s.id===id),motionNow=()=>motionOf(prefs.movimiento.estilo);
 let motionLooks=new Map(),looksRun=0;
 const motionContent=()=>{
@@ -56,10 +60,14 @@ const motionContent=()=>{
 };
 views.movimiento={
   list:'Movimiento',pick:'Elige uno',
-  items:()=>[['Siguen lo que tecleas',s=>s.typing],['Todo el teclado',s=>!s.figure&&!s.typing],['Figuras',s=>s.figure&&!s.typing]].map(([group,test])=>[group,motionStyles.filter(test).map(s=>({...s,...look(s.id)}))]),
-  current:()=>prefs.movimiento.estilo,choose:id=>{prefs.movimiento.estilo=id},
-  text:()=>motionNow().text,content:motionContent
+  items:()=>[['Listos para poner',skies.map(s=>({...s,strip:band(s.set.colores)}))],
+    ...[['Siguen lo que tecleas',s=>s.typing],['Todo el teclado, con tus colores',s=>!s.figure&&!s.typing],['Figuras, en arcoíris o un color',s=>s.figure&&!s.typing]].map(([group,test])=>[group,motionStyles.filter(test).map(s=>({...s,...look(s.id)}))])],
+  current:()=>skyNow()?.id??prefs.movimiento.estilo,
+  choose:id=>{const sky=skies.find(s=>s.id===id);if(sky){Object.assign(prefs.movimiento,sky.set);loadLooks()}else prefs.movimiento.estilo=id},
+  text:()=>skyNow()?.text??motionNow().text,content:motionContent
 };
+// Una tira con los colores en orden, para lo que ya tiene los suyos.
+const band=colors=>Uint8Array.from(Array.from({length:64},(_,i)=>rgb(blend([...colors,colors[0]],i/63))).flat());
 function look(id){
   const seen=motionLooks.get(id);
   return seen?.tira?{strip:seen.tira}:{leds:()=>ledsFrom(seen?.colores??new Uint8Array(240))};
@@ -92,15 +100,14 @@ function showMovement(){
   [...$('moColors').children].forEach((input,i)=>{input.hidden=i>=used;if(i<used)input.value=m.colores[i]});
   show('moMore',!figure);show('moLess',!figure);$('moMore').disabled=m.colores.length>3;$('moLess').disabled=m.colores.length<2;
   for(const dot of $('moDots').children){
-    dot.hidden=Boolean(dot.dataset.mix)===figure;
-    dot.setAttribute('aria-pressed',own&&(figure?dot.title===m.colores[0]:dot.dataset.mix===m.colores.join()));
+    dot.hidden=!figure;dot.setAttribute('aria-pressed',own&&dot.title===m.colores[0]);
   }
+  markMixes('moMixes',own&&!figure?m.colores:null);
   show('moDesign',!figure);
   show('moWasdRow',figure&&!motionNow().middle);$('moWasd').checked=m.wasd;
   $('moSpeed').value=m.velocidad;$('moSpeedText').textContent=m.velocidad+' de 10';
   $('moLevel').value=m.brillo;$('moLevelText').textContent=m.brillo*25+' %';
 }
-const gradient=colors=>'linear-gradient(90deg,'+colors.concat(colors.length>1?[]:colors).join()+')';
 const recolor=(colors,looks=true)=>{prefs.movimiento.arcoiris=!colors;if(colors)prefs.movimiento.colores=colors;changed();if(looks)loadLooks()};
 $('moRainbow').onclick=()=>recolor(null);
 $('moOwn').onclick=()=>recolor(prefs.movimiento.colores);
@@ -111,13 +118,17 @@ for(let i=0;i<4;i++){
 }
 $('moMore').onclick=()=>recolor([...prefs.movimiento.colores,['#ff182e','#ffcb47','#00d5ff','#915aff','#47f694'].find(c=>!prefs.movimiento.colores.includes(c))]);
 $('moLess').onclick=()=>recolor(prefs.movimiento.colores.slice(0,-1));
-for(const [name,colors] of [...mixes,...['#ff182e','#ff7a18','#ffcb47','#47f694','#00d5ff','#3d5bff','#915aff','#ff5bc4','#ffffff'].map(c=>[c,[c]])]){
-  const b=document.createElement('button'),mix=colors.length>1;b.className='dot';b.title=name;
-  b.setAttribute('aria-label',(mix?'Colores ':'Color ')+name);b.style.setProperty('--color',mix?gradient(colors):name);
-  if(mix)b.dataset.mix=colors.join();
-  b.onclick=()=>recolor(mix?colors:[name,...prefs.movimiento.colores.slice(1)]);
+for(const name of oneColor){
+  const b=document.createElement('button');b.className='dot';b.title=name;b.setAttribute('aria-label','Color '+name);b.style.setProperty('--color',name);
+  b.onclick=()=>recolor([name,...prefs.movimiento.colores.slice(1)]);
   $('moDots').append(b);
 }
+// Las figuras solo admiten un color: al elegir una mezcla se pasa a un movimiento que sí la enseña.
+fillMixes('moMixes',colors=>{
+  const {figure,typing}=motionNow();
+  if(figure){prefs.movimiento.estilo=typing?'viento':'aurora';say('Las figuras solo admiten arcoíris o un color. Te puse «'+motionNow().name+'», que sí usa varios.')}
+  recolor(colors);
+});
 // Los colores que más se ven en el diseño abierto: primero los de las teclas pintadas y la firma, después el fondo.
 $('moDesign').onclick=()=>{
   const {fixed,signature,effect,first,second}=design,count=new Map();
