@@ -36,7 +36,7 @@ public sealed class KeyActions
     public const int SlotCount = 128, ActionLength = 4, LayerLength = SlotCount * ActionLength, LayerCount = 2;
     /// <summary>La tecla Fn. No se cambia: sin ella no se podría llegar a las funciones del propio teclado.</summary>
     public const int FnSlot = 59;
-    const byte Keyboard = 0, Power = 2, Media = 3, ProfileChange = 8, MacroClass = 9;
+    const byte Keyboard = 0, Mouse = 1, Power = 2, Media = 3, ProfileChange = 8, MacroClass = 9;
 
     /// <summary>Volumen, silencio, música, navegador, calculadora, reproductor y brillo de pantalla.</summary>
     static readonly int[] MediaKeys = [0xE2, 0xE9, 0xEA, 0xCD, 0xB5, 0xB6, 0xB7, 0x223, 0x192, 0x183, 0x6F, 0x70];
@@ -84,7 +84,10 @@ public sealed class KeyActions
     /// <summary>Una macro. El segundo número: 0, las veces que tenga puestas; 1, hasta volver a pulsar; 2, mientras se mantiene.</summary>
     public static bool IsMacro(ReadOnlySpan<byte> action) => action is [MacroClass, <= 2, < Macro.Count, 0];
 
-    /// <summary>Lo que la aplicación ofrece: nada, una tecla, una combinación, un control de sonido y del PC, una macro, apagar, suspender o pasar de perfil.</summary>
+    /// <summary>Un clic, atrás o adelante, o la rueda hacia arriba (1) o hacia abajo (255).</summary>
+    public static bool IsMouse(ReadOnlySpan<byte> action) => action is [Mouse, 0, >= 0xF0 and <= 0xF4, 0] or [Mouse, 0, 0xF5, 1 or 255];
+
+    /// <summary>Lo que la aplicación ofrece: nada, una tecla, una combinación, el mouse, un control de sonido y del PC, una macro, apagar, suspender o pasar de perfil.</summary>
     public static bool IsOffered(ReadOnlySpan<byte> action) => action switch
     {
         [0, 0, 0, 0] => true,
@@ -93,11 +96,11 @@ public sealed class KeyActions
         [Keyboard, var first, var second, var key] => IsModifier(first) && IsModifier(second) && first != second && IsKey(key) && !IsModifier(key),
         [Media, 0, var low, var high] => MediaKeys.Contains(low | high << 8),
         [ProfileChange, 0, 3, 0] => true,
-        _ => IsPower(action) || IsMacro(action),
+        _ => IsPower(action) || IsMacro(action) || IsMouse(action),
     };
 
     /// <summary>Las clases de acción que GearHub guarda en este teclado. Hace falta para devolver una que ya estuviera puesta.</summary>
-    public static bool IsKnown(ReadOnlySpan<byte> action) => action.Length == ActionLength && (IsOffered(action) || action[0] is 1 or Media or ProfileChange or MacroClass or 10 or 13 or 14);
+    public static bool IsKnown(ReadOnlySpan<byte> action) => action.Length == ActionLength && (IsOffered(action) || action[0] is Mouse or Media or ProfileChange or MacroClass or 10 or 13 or 14);
 
     internal const string Unknown = "Esa tecla tiene algo que puso otro programa y después no se podría recuperar. Quítalo allí para poder cambiarla aquí.";
 

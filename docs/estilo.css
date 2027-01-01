@@ -1,6 +1,6 @@
 /* Como el teclado: caja blanca sobre un escritorio oscuro. Los colores vivos solo salen de sus luces. */
 *{box-sizing:border-box}
-:root{--desk:#1c1b1a;--plastic:#f3f1ee;--key:#fff;--groove:#d2cdc6;--ink:#211e1b;--soft:#5c554d;--pale:#c4bcb1;--gold:#ffcb47;
+:root{--desk:#000;--plastic:#f3f1ee;--key:#fff;--groove:#d2cdc6;--ink:#211e1b;--soft:#5c554d;--pale:#c4bcb1;--gold:#ffcb47;
   --plate:Bahnschrift,"DIN Alternate","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}

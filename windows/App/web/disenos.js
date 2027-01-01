@@ -13,15 +13,11 @@ const starter=(more,{colors='gold',wasd='#ff182e',fixed={}}={})=>{
 const painted=(stops,at,own={})=>{
   const d={...defaults(),background:100};
   d.signature.enabled=false;
-  d.fixed=Object.fromEntries(items.map(k=>{
-    const place=Math.min(1,Math.max(0,at(k)))*(stops.length-1),i=Math.min(Math.floor(place),stops.length-2),[a,b]=[rgb(stops[i]),rgb(stops[i+1])];
-    return [k.code,hex(a.map((v,n)=>v+(b[n]-v)*(place-i)))];
-  }));
+  d.fixed=Object.fromEntries(items.map(k=>[k.code,blend(stops,at(k))]));
   for(const [group,value] of Object.entries(own))for(const code of paintGroups[group]??[group])d.fixed[code]=value;
   return d;
 };
 const paintGroups={wasd:['KeyW','KeyA','KeyS','KeyD'],flechas:['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']};
-const speck=(k,n)=>{const v=Math.sin(k.slot*127.1+n)*43758.5453;return v-Math.floor(v)};
 const presets=new Map([
   [':fijo',['EITO fijo',()=>stillOf(starter({}))]],
   [':animado',['EITO animado',()=>starter({})]],
@@ -41,6 +37,8 @@ const presets=new Map([
   [':sakura',['Sakura',()=>painted(['#ff2e7e','#ff6fae','#ffb3d6','#ffffff'],k=>speck(k,8)*.95,{wasd:'#7a2bff'})]],
   [':oro',['Oro y rojo',()=>starter({effect:'two',first:'#ff182e',second:'#ff9d2e',background:55})]],
   [':noche',['Solo lo que usas',()=>painted(['#3c3c46','#3c3c46'],()=>0,{wasd:'#ff182e',KeyQ:'#ffcb47',KeyE:'#ffcb47',KeyR:'#ffcb47',KeyF:'#ffcb47',KeyG:'#ffcb47',Digit1:'#ff7a18',Digit2:'#ff7a18',Digit3:'#ff7a18',Digit4:'#ff7a18',Digit5:'#ff7a18',ShiftLeft:'#ffffff',ControlLeft:'#ffffff',Space:'#ffffff'})]],
+  [':tropical',['Tropical',()=>starter({effect:'mix',mix:{colors:['#ff2e7e','#ffcb47','#00d5a0'],shape:'diagonal',times:1},background:75},{colors:'fire',wasd:'#ffffff'})]],
+  [':algodon',['Algodón de azúcar',()=>starter({effect:'mix',mix:{colors:['#ff6fb5','#a06bff','#4fc3ff'],shape:'patches',times:1},background:80},{colors:'ice',wasd:'#ffffff'})]],
   [':prisma',['Prisma',()=>{const d={...defaults(),effect:'spiral',background:100};d.signature.enabled=false;d.fixed={};return d}]]
 ]);
 // Cómo se mueve cada diseño al pulsar Darle movimiento: estilo de Movimiento, colores y si WASD se queda siempre encendida.

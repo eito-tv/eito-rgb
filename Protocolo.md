@@ -77,6 +77,9 @@ Formatos según GearHub, contrastados con el firmware X68MAX v504 y con lecturas
 - **Lectura de macros.** Cada consulta abarca 512 bytes, dos macros. GearHub no lo tiene en cuenta.
 - **Formato de una macro.** Dos bytes con las veces y después los pasos: `código, pulsada × 128 + espera` si la espera es de 1 a 127 ms, o `código, pulsada × 128, espera en dos bytes`. Códigos 4 a 231, teclas; 240 a 244, botones del mouse. La aplicación admite 250 bytes y exige que todo lo que se pulsa se suelte.
 - **Acciones nuevas.** `9 modo macro 0`, una macro, con modo 0 las veces puestas, 1 hasta volver a pulsar y 2 mientras se mantiene. `2 129 0 0`, apagar; `2 130 0 0`, suspender. `8 0 3 0`, siguiente perfil. `0 224 226 104+n`, Ctrl + Alt + F13 a F24, para abrir programas.
+- **Mouse en una tecla.** `1 0 240 0` a `1 0 244 0`, clic izquierdo, derecho, central, atrás y adelante; `1 0 245 1` y `1 0 245 255`, rueda arriba y abajo. Está en GearHub y en los firmwares gemelos analizados. Mover el puntero, `246` y `247`, no se ofrece.
+- **Símbolos.** El teclado solo envía teclas: qué símbolo sale lo decide el idioma de Windows. La aplicación lo pregunta a Windows y prepara la combinación. En español latinoamericano, `0 230 20 0`, Alt Gr + Q, es la arroba.
+- **Macro que se repite.** Visto en los firmwares gemelos 2949 V0408 y X68 MAX V0504, leídos en la PC; en el R82 HE es una inferencia. Con modo 2 el teclado repite la macro mientras se mantiene la tecla, y al soltarla la corta y suelta lo que estuviera pulsado. Solo corre una macro a la vez. El primer paso sale enseguida, así que la espera contra repeticiones sin querer va después de la primera pulsación. Al llenarse los 250 bytes, la macro vuelve a empezar, con su espera: unos 7 segundos a 8 veces por segundo. Repetir solo lee la memoria, no la gasta.
 - **Qué es común.** En ese firmware el perfil, la frecuencia, el modo de luz y el juego de Fn están en una sola estructura, así que luces, Fn y macros valen para los cuatro perfiles. En el R82 HE es una inferencia. Por eso, al pasar a otro perfil, con la aplicación o con una tecla, la copia de la luz solo pasa a él si se lee justo lo último que puso la aplicación. Si no, las luces se bloquean hasta volver.
 - **Perfil cambiado con una tecla.** Lo que quedaba sin guardar era para el otro perfil: se descarta y se avisa. Antes de escribir los ajustes de las teclas se vuelve a preguntar el perfil.
 - **Desgaste.** Guardar una macro borra y graba 2 KB, las ocho juntas. Cada tecla de Fn y cada cambio de perfil o de frecuencia también se guardan. No sirven para nada que se repita solo.
@@ -123,7 +126,7 @@ Todo se hizo con un solo R82 HE por cable. El resto se ha probado con un teclado
 | Cerrar la aplicación con la imagen puesta | La imagen sigue y el respaldo permite volver. |
 | Efectos del teclado y Música | Se ven como en la ventana. |
 | Guardar la pulsación de varias teclas | Releído al día siguiente con el motor: quedó lo que se guardó. |
-| Movimiento, Pantalla, SnapKey, dos funciones, Fn, macros, perfiles, frecuencia, apagar y abrir programas desde una tecla | **Falta comprobarlo en el teclado real.** |
+| Movimiento, Pantalla, SnapKey, dos funciones, Fn, símbolos, mouse en una tecla, macros, perfiles, frecuencia, apagar y abrir programas desde una tecla | **Falta comprobarlo en el teclado real.** |
 
 Si algo no coincide, no insistas. Conserva `%LOCALAPPDATA%\EITO RGB\Respaldos` y lee el aviso. `python Diagnostico.py --consultar` lee el teclado sin cambiarlo.
 

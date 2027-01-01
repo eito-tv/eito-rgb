@@ -39,16 +39,16 @@ Este teclado se configura desde una página web, [GearHub](https://qmk.top/v4/),
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/pulsacion.webp" alt="Rapid Trigger, activación por tecla y SnapKey del Attack Shark R82 HE"><p align="center"><b>Pulsación.</b> Los milímetros de cada tecla, Rapid Trigger y SnapKey. Con cuatro ajustes listos: dos para jugar, Programar y Escribir</p></td>
-<td width="50%"><img src="docs/img/teclas.webp" alt="Cambiar lo que hace cada tecla con Fn: apagar, suspender, bloquear, cambiar de perfil"><p align="center"><b>Teclas.</b> Lo que hace cada una, sola o con Fn: otra tecla, un atajo, abrir un programa, suspender o apagar la laptop</p></td>
+<td width="50%"><img src="docs/img/pulsacion.webp" alt="Rapid Trigger, activación por tecla y SnapKey del Attack Shark R82 HE"><p align="center"><b>Pulsación.</b> Los milímetros de cada tecla, Rapid Trigger y SnapKey, con dibujos que enseñan qué hace cada uno y cuatro ajustes listos: dos para jugar, Programar y Escribir</p></td>
+<td width="50%"><img src="docs/img/teclas.webp" alt="Poner un símbolo en una tecla: escribir arroba con Fn + 2 en el Attack Shark R82 HE"><p align="center"><b>Teclas.</b> Lo que hace cada una, sola o con Fn: escribir @ con Fn + 2, otro símbolo, un atajo, un clic, abrir un programa o apagar la laptop</p></td>
 </tr>
 <tr>
-<td><img src="docs/img/disenos.webp" alt="Editor de colores tecla por tecla"><p align="center"><b>Diseños.</b> Pincel, degradados y zonas de un clic. Se guarda en el teclado como una imagen fija</p></td>
+<td><img src="docs/img/disenos.webp" alt="Editor de colores tecla por tecla"><p align="center"><b>Diseños.</b> Pincel, zonas de un clic y fondos con degradados como Aurora. Lo pintado, tu nombre y el fondo se apagan por separado. Se guarda en el teclado como una imagen fija</p></td>
 <td><img src="docs/img/movimiento.webp" alt="Luces en movimiento con efecto de llamas"><p align="center"><b>Movimiento.</b> Cuarenta y tres luces, con mezclas listas como Aurora o Atardecer; once siguen lo que tecleas. También siguen la música o la pantalla</p></td>
 </tr>
 <tr>
-<td><img src="docs/img/macros.webp" alt="Grabar una macro y ver el orden de las teclas en el dibujo"><p align="center"><b>Macros.</b> Pulsa Grabar, haz las teclas y listo. El dibujo te enseña el orden</p></td>
-<td><img src="docs/img/programa.webp" alt="Ventana completa de EITO RGB"><p align="center"><b>Todo en una ventana.</b> También los 18 efectos del teclado, sus cinco fotos, los cuatro perfiles y la frecuencia, de 125 a 8000 Hz</p></td>
+<td><img src="docs/img/macros.webp" alt="Macro que repite una tecla mientras la mantienes, con espera contra repeticiones sin querer"><p align="center"><b>Macros.</b> Una tecla que se repite mientras la mantienes, un texto con un toque, o varias teclas que grabas y ordenas. Las pruebas en la ventana antes de guardarlas</p></td>
+<td><img src="docs/img/programa.webp" alt="Ventana completa de EITO RGB"><p align="center"><b>Todo en una ventana.</b> Escribe qué quieres hacer y te lleva. También los 18 efectos del teclado, 16 degradados, sus cinco fotos, los cuatro perfiles y la frecuencia, de 125 a 8000 Hz</p></td>
 </tr>
 <tr>
 <td><img src="docs/img/probar.webp" alt="Prueba de teclas del Attack Shark R82 HE: pulsadas, ya probadas y pendientes"><p align="center"><b>Probar.</b> Cuáles estás pulsando, cuáles ya respondieron y cuántas a la vez. También mide cambio de lado, velocidad y errores al escribir</p></td>

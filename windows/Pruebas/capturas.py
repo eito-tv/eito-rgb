@@ -16,14 +16,14 @@ FPS, SCALE = 12, 2
 
 # La portada y la tarjeta que sale al compartir el enlace. Sin frases, para que sirvan en cualquier idioma.
 COVER = """<!doctype html><meta charset=utf-8><style>
-*{box-sizing:border-box;margin:0}body{width:%(w)dpx;height:%(h)dpx;overflow:hidden;background:#1c1b1a;color:#f8f5f0;position:relative;font-family:Bahnschrift,'Segoe UI',sans-serif}
+*{box-sizing:border-box;margin:0}body{width:%(w)dpx;height:%(h)dpx;overflow:hidden;background:#000;color:#f7f3ea;position:relative;font-family:Bahnschrift,'Segoe UI',sans-serif}
 .board,.spill{position:absolute;left:%(left)dpx;top:%(top)dpx;width:%(board)dpx;border-radius:18px}
 .board{mix-blend-mode:lighten}
 .spill{filter:blur(70px) saturate(1.7);opacity:.5;transform:translateY(46px)}
 .name{position:absolute;left:%(pad)dpx;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
 .logo{width:%(logo)dpx;aspect-ratio:512/351;background:linear-gradient(95deg,#ff182e,#ff9d2e 26%%,#ffe04a 42%%,#47f694 60%%,#00c8ff 78%%,#a35bff);-webkit-mask:url(%(mark)s) center/contain no-repeat}
 h1{font-size:%(title)dpx;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:%(gap)dpx}
-p{font-size:%(sub)dpx;color:#c4bcb1;margin-top:14px;font-weight:400}
+p{font-size:%(sub)dpx;color:#f0d591;margin-top:14px;font-weight:400}
 </style><img class=spill src="%(img)s"><img class=board src="%(img)s"><div class=name><div class=logo></div><h1>EITO RGB</h1><p>Attack Shark R82 HE</p></div>"""
 
 
@@ -64,7 +64,10 @@ class Camera:
         self.page.evaluate("document.activeElement.blur()")
         box = self.box(".title:not([hidden])", f".deck[data-tab={tab}]")
         end = self.page.evaluate("""d=>Math.max(...[...document.querySelectorAll(`.deck[data-tab=${d}]>section>*`)].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect().bottom))""", tab)
-        return self.shot(dict(x=box["x"] - 12, y=box["y"] - 4, width=box["width"] + 24, height=end + 18 - box["y"]))
+        style = self.page.add_style_tag(content="aside{border-color:#0000!important}#tabs button:after{display:none!important}")
+        data = self.shot(dict(x=box["x"] - 12, y=box["y"] - 4, width=box["width"] + 24, height=end + 18 - box["y"]))
+        style.evaluate("e=>e.remove()")
+        return data
 
 
 def pick(page, key, name):
@@ -80,16 +83,19 @@ def stills(app, camera):
 
     app.tab("pulsacion"); app.until("keys!==null"); app.settled()
     t.click("#list [data-id=competitivo]"); t.click(".key[data-code=KeyW]")
+    t.evaluate("for(const [id,at] of [['rtDraw',2],['snDraw',2]]){restExample(id);showMoment(id,examples.get(id).moments[at])}")   # El momento que lo explica.
     save("pulsacion.webp", camera.panel("pulsacion"), 1200); t.click("#keysDiscard")
 
     app.tab("teclas"); app.settled(); t.click("#taWithFn")
-    for key, name in (("Digit1", "Siguiente perfil"), ("KeyL", "Bloquear la sesión"), ("Delete", "Apagar la laptop"), ("Backspace", "Suspender la laptop")):
+    app.until("writing.signos.length>40"); t.click("#taPrinted")
+    for key, name in (("KeyL", "Bloquear la sesión"), ("Delete", "Apagar la laptop"), ("Backspace", "Suspender la laptop")):
         pick(t, key, name)
+    t.click(".key[data-code=Digit2]")
     save("teclas.webp", camera.panel("teclas"), 1200); t.click("#keysDiscard")
 
-    app.tab("macros"); app.until("macros!==null"); app.settled(); t.click("#list [data-id='2']"); t.fill("#maName", "Buen juego")
-    t.evaluate("""putMacro({veces:1,pasos:[['Enter',300],['KeyG',250],['KeyG',500],['Enter',30]].flatMap(([k,ms])=>[[usageFrom(k),1,30],[usageFrom(k),0,ms]])})""")
-    save("macros.webp", camera.panel("macros"), 1200); t.click("#keysDiscard")
+    app.tab("macros"); app.until("macros!==null"); app.settled(); t.click("#list [data-id=arma]"); t.click("#maTry"); app.settled()
+    t.keyboard.down("KeyQ"); time.sleep(1.05); t.keyboard.up("KeyQ"); app.until("!run")     # El resultado de probarla.
+    save("macros.webp", camera.panel("macros"), 1200); t.click("#maTry"); t.click("#keysDiscard")
 
     app.tab("perfiles"); app.settled(); t.evaluate("prefs.perfiles=['Jugar','Programar','','']"); t.evaluate("renderList();changed()")
     save("perfiles.webp", camera.panel("perfiles"), 1200)
@@ -104,7 +110,7 @@ def stills(app, camera):
     if t.evaluate("playing"): t.click("#play")
     save("movimiento.webp", camera.panel("movimiento"), 1200)
 
-    app.tab("disenos"); t.click("#designs [data-id=':neon']")
+    app.tab("disenos"); t.click("#designs [data-id=':tropical']")
     save("disenos.webp", camera.panel("disenos"), 1200); t.click("#designs [data-id=':fijo']")
     return board
 

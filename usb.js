@@ -53,7 +53,7 @@
   function sameSettings(a,b){return a.profile===b.profile&&eq(a.mode,b.mode)&&a.sync===b.sync}
   function canStart(s){return zero(s.pic)&&originalMode(s.mode)}
   function makePic(){
-    check(Object.keys(design.fixed).length===80,'Primero fija la imagen.');
+    check(isStill(design),'Primero fija la imagen.');
     const bytes=Array(378).fill(0);
     for(const k of items)bytes.splice(k.slot*3,3,...rgb(toLight(k.display)));
     check(!zero(bytes),'La imagen no tiene luz. Sube el brillo o elige otro color.');
@@ -93,14 +93,14 @@
     try{b=loadBackup()}catch{b=undefined}
     $('restore').disabled=busy||!state||!b||state.profile!==b.profile;
     $('recover').disabled=busy||b!==null;
-    $('apply').disabled=busy||!state||b!==null||!canStart(state)||Object.keys(design.fixed).length!==80||dirty();
+    $('apply').disabled=busy||!state||b!==null||!canStart(state)||!isStill(design)||dirty();
   }
   function describe(s){
     const b=loadBackup();
     const head='ID 2844 · V0507 · Perfil '+s.profile+' · Modo '+s.mode[0]+' · LightSync '+s.sync+'. ';
     if(b)return head+'Existe un respaldo para el perfil '+b.profile+'. Restaura antes de usar otra imagen.';
     if(!canStart(s))return head+'El patrón 5 contiene datos, está activo o el modo no admite restauración segura.';
-    return head+'Patrón 5 vacío. '+(Object.keys(design.fixed).length===80&&!dirty()?
+    return head+'Patrón 5 vacío. '+(isStill(design)&&!dirty()?
       'Imagen lista. Pulsa «Aplicar imagen fija» si quieres guardarla en el teclado.':
       'Fija y guarda una imagen para habilitar la aplicación manual.');
   }
@@ -131,7 +131,7 @@
             const pic=await readPic(dev,0);
             check(eq(pic,await readPic(dev,0))&&sameSettings(initial,await identify(dev)),'El patrón 1 cambió durante la lectura.');
             change(()=>{
-              design.brightness=100;
+              design.brightness=100;design.paint=true;
               design.fixed=Object.fromEntries(items.map(k=>[k.code,fromLight(hex(pic.slice(k.slot*3,k.slot*3+3)))]));
             },'Patrón 1 en la vista previa. Usa Guardar como para crear un perfil.');
             message('Se leyeron los 80 colores del patrón 1. El teclado sigue igual.');
@@ -209,7 +209,7 @@
     if(busy)return;
     if(state){
       try{message(describe(state))}catch{message('No se pudo comprobar el respaldo local.')}
-    }else if(!dirty()&&Object.keys(design.fixed).length===80){
+    }else if(!dirty()&&isStill(design)){
       message('Imagen fija preparada. Pulsa «Consultar R82 HE» y selecciona tu teclado.');
     }else message('Sin conexión. Para usar tu propio diseño, fija la imagen y guarda el perfil.');
   });

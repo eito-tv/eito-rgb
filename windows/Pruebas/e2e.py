@@ -247,7 +247,7 @@ def efectos(app):
     assert t.inner_text("#viewTitle") == "Onda circular" and t.is_disabled("#apply") and t.inner_text("#apply") == "Ya está puesto"
     speed = lambda n: t.evaluate("n=>{$('fxSpeed').value=n;$('fxSpeed').oninput()}", n)
     level = lambda n: t.evaluate("n=>{$('fxLevel').value=n;$('fxLevel').oninput()}", n)
-    effect_rows = "#list button:not([data-id^=c])"      # Las combinaciones listas llevan una c.
+    effect_rows = "#list button:not([data-id^=c],[data-id^=g])"      # Las combinaciones listas llevan una c.
     count = t.locator(effect_rows).count()
     assert count == 18 and app.device()["Writes"] == 0
     for n in range(count):
@@ -272,9 +272,9 @@ def efectos(app):
     # Una combinación lista pone efecto, color, velocidad y dirección de una vez.
     t.click("#list [data-id=c0]"); assert t.inner_text("#viewTitle") == "Lluvia verde" and app.apply() == "Nieve"
     assert app.mode() == [17, 1, 4, 7] + light("#2bff3a") and t.locator("#list [aria-current=true]").count() == 1
-    for n in range(11):
+    for n in range(t.evaluate("combos.length")):
         t.click(f"#list [data-id=c{n}]"); assert t.get_attribute(f"#list [data-id=c{n}]", "aria-current") == "true", n
-    t.click("#fxDots button:nth-child(1)"); assert t.get_attribute("#list [data-id='8']", "aria-current") == "true"
+    t.click("#fxDots button:nth-child(1)"); assert t.get_attribute(f"#list [data-id='{t.evaluate('prefs.efecto.id')}']", "aria-current") == "true"
     # El blanco se envía como lo hace GearHub.
     t.click("#fxDots button:nth-child(9)"); app.apply()
     assert app.mode()[3:] == [7, 250, 255, 250], app.mode()
@@ -292,6 +292,91 @@ def efectos(app):
     path.write_text(json.dumps(saved), "utf-8")
     t = app.open()
     assert t.evaluate("[tab,prefs.efecto.id,prefs.efecto.velocidad,prefs.efecto.brillo,prefs.efecto.color,prefs.pantalla.viveza,prefs.pantalla.estilo]") == ["disenos", 4, 2, 2, "#ffcb47", .2, "destaca"]
+    app.close()
+
+
+def degradados(app):
+    """Efectos: un degradado se ve, se ajusta, se guarda como foto con su copia, y pasa a Movimiento y a Diseños."""
+    t = app.open(); app.tab("efectos"); drawn = "items.map((k,i)=>colorAt(frame,i))"; name = lambda: t.inner_text("#viewTitle")
+    for n in range(t.evaluate("gradients.length")):
+        t.click(f"#list [data-id=g{n}]"); assert t.get_attribute(f"#list [data-id=g{n}]", "aria-current") == "true" and t.evaluate(f"new Set({drawn}).size") > 2, n
+    assert t.evaluate("new Set(gradients.map(g=>JSON.stringify(gradientLeds(g.set)))).size===gradients.length") and t.evaluate("board.inert") and t.is_disabled("#play") and t.is_hidden("#fxSpeed")
+    # De lado a lado: los extremos son el primero y el último, y al revés se cambian.
+    t.click("#fxMixes [title=Neón]"); t.select_option("#fxShape", "side"); edge = f"(c=>[c[items.findIndex(k=>k.code==='Escape')],c[items.findIndex(k=>k.code==='Delete')]])({drawn})"
+    assert name() == "Neón" and t.evaluate(edge) == ["#ff3df2", "#7a4dff"]; t.click("#fxBack"); assert t.evaluate(edge) == ["#7a4dff", "#ff3df2"]; t.click("#fxBack")
+    t.click("#fxMore"); t.evaluate("()=>{const e=$('fxColors').children[0];e.value='#00ff00';e.oninput();e.onchange()}"); assert name() == "Tu degradado" and t.evaluate(edge)[0] == "#00ff00" and t.evaluate("prefs.efecto.mezcla.length") == 4 and t.is_disabled("#fxMore")
+    for shape in t.evaluate("Object.keys(shapes)"):
+        for turns in (1, 4):
+            t.select_option("#fxShape", shape); t.evaluate("n=>{$('fxTimes').value=n;$('fxTimes').oninput()}", turns); assert t.evaluate(f"{drawn}.every(color)&&new Set({drawn}).size>2"), (shape, turns)
+    # Elegir no escribe. Guardarlo pregunta, hace su copia y deja justo lo que se ve.
+    t.click("#list [data-id=g0]"); assert app.device()["Writes"] == 0 and t.inner_text("#apply") == "Guardar en el teclado…"
+    seen = t.evaluate("gradientLeds(prefs.efecto)"); assert app.operate("#apply") == "Listo, ya está en tu teclado"
+    assert all(app.picture()[slot * 3:slot * 3 + 3] == light(c) for slot, c in seen) and app.mode()[0] == 13 and app.state() == "Tu foto 5" and len(app.files("Respaldos")) == 1
+    assert t.inner_text("#apply") == "Ya está puesto" and t.is_disabled("#apply"); t.click("#list [data-id=g1]"); assert t.is_enabled("#apply")
+    # Un color o un efecto lo quitan. Lo elegido se recuerda al abrir.
+    t.click("#fxSingle"); assert t.evaluate("prefs.efecto.mezcla") is None and t.is_visible("#fxSpeed") and t.inner_text("#apply") == "Poner este efecto"
+    t.click("#fxMixed"); t.click("#list [data-id=g3]"); time.sleep(.6); app.close(); t = app.open(); assert name() == "Galaxia" and t.get_attribute("#fxMixed", "aria-checked") == "true"
+    t.click("#fxMove"); assert t.evaluate("[tab,prefs.movimiento.estilo,prefs.movimiento.colores.join()]") == ["movimiento", "aurora", t.evaluate("mixOf('Galaxia').join()")]
+    app.tab("efectos"); t.click("#fxEdit"); assert t.evaluate("tab") == "disenos" and t.evaluate("[design.effect,design.paint,design.signature.enabled,design.mix.shape]") == ["mix", False, False, "patches"]
+    assert t.evaluate("JSON.stringify(ledsOf(stillOf(design)))===JSON.stringify(gradientLeds(prefs.efecto))"); t.click("#undo"); assert not t.evaluate("dirty()")
+    assert app.operate("#restore") == "Volvió la luz de antes" and app.mode() == ORIGINAL and not any(app.picture())
+    app.close()
+
+
+def capas(app):
+    """Diseños: apagar lo pintado, el nombre o el fondo sin perderlos, y los degradados del fondo, también guardados."""
+    t = app.open(); color_of = lambda key: t.evaluate("c=>items.find(k=>k.code===c).raw", key); t.evaluate("activate(':animado')")
+    fixed = t.evaluate("JSON.stringify(design.fixed)"); assert color_of("KeyW") == "#ff182e"
+    t.click("#paintOn"); assert color_of("KeyW") != "#ff182e" and t.evaluate("JSON.stringify(design.fixed)") == fixed and t.get_attribute(".key[data-code=KeyW]", "aria-pressed") == "false"
+    t.click("#bgOn"); assert color_of("KeyP") == "#000000" and color_of("KeyW") == "#000000" and color_of("KeyE") != "#000000"
+    t.click("#sigEnabled"); assert t.evaluate("items.every(k=>k.raw==='#000000')") and t.evaluate("timer") is None
+    t.click("#apply"); app.until("$('opNote').textContent.includes('todo apagado')"); assert t.is_disabled("#opConfirm"); t.click("#opCancel")
+    # Pintar enciende lo pintado, y tocar el fondo enciende el fondo.
+    t.click(".key[data-code=KeyP]"); assert t.is_checked("#paintOn") and color_of("KeyW") == "#ff182e" and color_of("KeyP") == "#ff182e"
+    t.evaluate("()=>{$('level').value=90;$('level').dispatchEvent(new Event('input',{bubbles:true}))}"); assert not t.is_checked("#bgOn")
+    t.select_option("#effect", "solid"); assert t.is_checked("#bgOn") and color_of("KeyL") != "#000000"
+    for _ in range(6): t.click("#undo")
+    assert not t.evaluate("dirty()") and t.is_disabled("#undo")
+    # Con las 80 teclas pintadas, tocar el fondo aparta lo pintado para que se vea. Un solo Deshacer lo devuelve.
+    t.evaluate("activate(':fijo')"); t.select_option("#effect", "mix"); assert not t.is_checked("#paintOn") and "Aparté lo pintado" in t.inner_text("#msg") and t.evaluate("Object.keys(design.fixed).length") == 80 and color_of("Escape") != color_of("Space")
+    t.click("#undo"); assert t.is_checked("#paintOn") and not t.evaluate("dirty()"); t.evaluate("activate(':animado')")
+    # Degradado de fondo: mezcla, forma, vueltas, al revés y colores propios. Arrastrar un color es un solo paso.
+    t.select_option("#effect", "mix"); assert t.is_visible("#bgShape") and t.is_hidden("#dir") and t.is_hidden("#first") and t.is_hidden("#period")
+    t.click("#bgReady"); t.click("#bgMixes [title=Mar]"); t.keyboard.press("Escape"); t.select_option("#bgShape", "side"); before = color_of("Escape"); t.click("#bgFlip"); assert color_of("Delete") == before
+    steps = t.evaluate("historyEdits.length"); t.evaluate("()=>{const e=$('bgColors').children[1];for(const c of ['#101010','#202020','#ff00ff']){e.value=c;e.oninput()}e.onchange()}")
+    assert t.evaluate("historyEdits.length") == steps + 1 and t.evaluate("design.mix.colors[1]") == "#ff00ff"; t.click("#bgMore"); assert t.evaluate("design.mix.colors.length") == 4; t.click("#bgLess"); t.click("#bgLess"); assert t.is_disabled("#bgLess")
+    t.evaluate("n=>{$('bgTimes').value=n;$('bgTimes').oninput();$('bgTimes').onchange()}", 3); t.click("#paintOn")
+    # Con cuatro colores cabe todo, también en la ventana más chica.
+    t.click("#bgMore"); t.click("#bgMore"); wide = "[...document.querySelectorAll('main,.deck section')].filter(e=>e.scrollWidth-e.clientWidth>1).map(e=>e.innerText.slice(0,20))"
+    for size in ((994, 601), (1100, 720), (1284, 781)): t.set_viewport_size({"width": size[0], "height": size[1]}); time.sleep(.2); assert t.evaluate(wide) == [], (size, t.evaluate(wide))
+    # Se guarda en el archivo, se lee igual y «Darle movimiento» lleva sus colores.
+    t.click("#save"); t.fill("#qInput", "Capas"); t.click("#question .primary"); app.until("selected==='Capas'"); saved = t.evaluate("design"); assert saved["mix"]["times"] == 3 and saved["paint"] is False
+    app.close(); t = app.open(); assert t.evaluate("design") == saved
+    for bad in ("{...design,mix:{...design.mix,shape:'toString'}}", "{...design,mix:{...design.mix,colors:['#ffffff']}}", "{...design,mix:{...design.mix,times:9}}", "{...design,paint:1}", "{...design,mix:undefined}"):
+        assert t.evaluate("()=>{try{parseProfile(" + bad + ");return false}catch{return true}}"), bad
+    assert t.evaluate("()=>{const {mix,paint,backdrop,...old}=defaults();return JSON.stringify(parseProfile(old))===JSON.stringify(defaults())}")   # Los de antes se abren igual.
+    t.click("#similar"); assert t.evaluate("tab") == "movimiento" and t.evaluate("prefs.movimiento.colores") == saved["mix"]["colors"] and app.device()["Writes"] == 0
+    app.close()
+
+
+def ejemplos(app):
+    """Los dibujos que explican Rapid Trigger, SnapKey y cada tecla: se mueven, se paran solos y se repiten con un clic."""
+    t = app.open(); app.tab("pulsacion"); app.until("keys!==null"); app.settled(); now = lambda name: t.get_attribute("#" + name, "data-now")
+    def watch(name):
+        seen = []; limit = time.time() + t.evaluate("n=>examples.get(n).moments.reduce((sum,[ms])=>sum+ms,0)", name) / 1000
+        while time.time() < limit:
+            if not seen or seen[-1] != now(name): seen.append(now(name))
+            time.sleep(.05)
+        return seen
+    # Con el dedo un poco arriba sigue pulsada la normal y ya se soltó la de Rapid Trigger.
+    t.click("#rtDraw"); seen = watch("rtDraw"); assert {"down plain rapid", "mid plain", ""} <= set(seen), seen
+    t.click("#snDraw"); seen = watch("snDraw"); assert seen.index("leftDown left") < seen.index("leftDown rightDown right"), seen
+    app.tab("teclas"); t.click(".key[data-code=CapsLock]")
+    for way, wanted in ((3, {"press first", "press second"}), (4, {"press out", "out"}), (5, {"press out", "out"}), (0, {"press out"})):
+        t.click(f"#taModes [data-value='{way}']"); t.click("#taShow"); seen = watch("taShow"); assert wanted <= set(seen), (way, seen)
+    # Al cambiar de pestaña no queda ningún reloj en marcha.
+    t.click("#taShow"); app.tab("disenos"); time.sleep(1.2); before = t.evaluate("[...examples.keys()].map(n=>$(n).dataset.now).join()"); time.sleep(1.5)
+    assert t.evaluate("[...examples.keys()].map(n=>$(n).dataset.now).join()") == before and app.device()["Writes"] == 0
     app.close()
 
 
@@ -436,11 +521,11 @@ def musica_y_pantalla(app):
 def movimiento(app):
     """Cuarenta y tres movimientos con los colores elegidos: lo que se ve, lo que recibe el teclado y la vuelta a la luz de antes."""
     t = app.open()
-    app.tab("movimiento"); app.until("motionLooks.size===43&&document.querySelectorAll('#list canvas').length===50")
+    app.tab("movimiento"); app.until("motionLooks.size===43&&document.querySelectorAll('#list canvas').length===53")
     if not t.evaluate("playing"):
         t.click("#play")
     names = t.evaluate("motionStyles.map(s=>s.id)")
-    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 19
+    assert t.evaluate("document.querySelectorAll('#list canvas.strip').length") == 22
     for name in names:                                 # Todos se mueven en la ventana y nada llega al teclado.
         t.click(f"#list [data-id={name}]"); looks = set()
         for _ in range(60):
@@ -565,18 +650,18 @@ def perfiles_listos(app):
     t.click("#apply"); assert t.inner_text("#qTitle") == "¿Guardar estas 80 teclas en el perfil 2, Programar?"; t.click("#question .primary"); app.settled()
     assert t.evaluate("pending()") == 0 and app.device()["KeySaves"] == 1
 
-    app.tab("macros"); app.until("macros!==null"); app.settled(); t.click("#list [data-id=e0]")
-    assert t.evaluate("macroNow().pasos.map(p=>p[0]).join()") == "10,10,10,10,40,40" and step() == "Guarda" and t.is_disabled("#maUse")
+    app.tab("macros"); app.until("macros!==null"); app.settled(); t.click("#list [data-id=saludo]")
+    assert t.evaluate("macroNow().pasos.map(p=>p[0]).join()") == "28,28,10,10,10,10,40,40" and step() == "Guarda" and t.is_disabled("#maUse")
     t.click("#apply"); t.click("#question .primary"); app.settled(); assert step() == "Ponla en una tecla"
     t.click("#maUse"); assert t.evaluate("tab") == "teclas" and "En qué tecla" in t.inner_text("#listTitle")
-    t.click(".key[data-code=F9]"); assert t.evaluate("pending()") == 1 and step() == "Guarda" and "gg" in t.inner_text("#msg") and t.locator("#taShow kbd").all_inner_texts() == ["F9", "Escribir gg y enviar"]
+    t.click(".key[data-code=F9]"); assert t.evaluate("pending()") == 1 and step() == "Guarda" and "gg" in t.inner_text("#msg") and t.locator("#taShow kbd").all_inner_texts() == ["F9", "gg en el chat"]
     t.click("#apply"); t.click("#question .primary"); app.settled()
     app.tab("macros"); app.settled(); assert t.inner_text("#maWhere") == "La usas con: F9."
     # Escribir otra tecla: escucha la siguiente.
-    app.tab("teclas"); t.click(".key[data-code=CapsLock]"); t.click("#list [data-id=otra]"); t.keyboard.press("KeyZ")
+    app.tab("teclas"); t.click(".key[data-code=CapsLock]"); t.click("#taCatch"); t.keyboard.press("KeyZ")
     assert t.inner_text("#taShow kbd:last-child") == "Z" and t.evaluate("pending()") == 1; t.click("#keysDiscard")
     # Una idea: queda preparada en su tecla, sin guardar. Sin tecla elegida se ven las ideas y no los controles.
-    app.tab("macros"); app.tab("teclas"); assert t.is_visible("#taEmpty") and t.is_hidden("#taKey") and step() == "Toca una tecla"
+    app.tab("macros"); app.tab("teclas"); assert t.is_visible("#taEmpty") and t.is_hidden("#taCatch") and step() == "Toca una tecla"
     writes = app.device()["Writes"]; t.click("#taIdeas button:has-text('Silenciar')")
     assert t.is_hidden("#taEmpty") and "Hace: Silenciar" in t.inner_text("#taNow") and t.evaluate("pending()") == 1 and app.device()["Writes"] == writes
     t.click("#keysDiscard")
@@ -689,7 +774,7 @@ def ajustes_y_snapkey(app):
     save(); assert not any(column(7)[slot(c)] & 7 for c in want), app.state()
     # Una tecla con SnapKey, o a punto de tenerlo, no puede tener otra función.
     t.click("#snapPairs button:has-text('A + D')")
-    app.tab("teclas"); t.click(".key[data-code=KeyA]"); assert t.is_disabled("#taRole") and "SnapKey" in t.inner_text("#taRoleNote")
+    app.tab("teclas"); t.click(".key[data-code=KeyA]"); assert t.is_disabled("#taModes [data-value='3']") and "SnapKey" in t.inner_text("#taRoleNote")
     t.click("#list [data-id=mantener]"); assert "SnapKey" in t.inner_text("#msg") and t.evaluate("pending()") == 0
     app.tab("pulsacion"); t.click("#keysDiscard")
     t.click("#restoreKeys"); t.click("#question .primary"); app.settled()
@@ -707,23 +792,23 @@ def doble_funcion(app):
     cell = lambda n, code: base64.b64decode(app.device()["SavedKeys"][str(n)])[slot(code)]
     pick = lambda code: t.click(f".key[data-code={code}]")
     now = lambda: t.inner_text("#taNow")
-    assert t.is_disabled("#taRole") and t.is_hidden("#taHalves")
+    assert t.is_hidden("#taModes") and t.is_hidden("#taHalves")
 
-    pick("CapsLock"); t.select_option("#taRole", "3")
+    pick("CapsLock"); t.click("#taModes [data-value=\'3\']")
     assert now() == "Al tocarla: Bloq Mayús. Al mantenerla: Ctrl." and t.get_attribute("#taHeld", "aria-checked") == "true" and "al mantenerla" in t.inner_text("#msg")
     t.click("#list button:has-text('Copiar')"); assert now() == "Al tocarla: Bloq Mayús. Al mantenerla: Copiar."
-    t.click("#taTap"); t.select_option("#taKey", "41"); assert now() == "Al tocarla: Esc. Al mantenerla: Copiar."
+    t.click("#taTap"); t.click("#list [data-id=\'0,0,41,0\']"); assert now() == "Al tocarla: Esc. Al mantenerla: Copiar."
     t.evaluate("$('taHold').value=250;$('taHold').oninput()"); assert t.inner_text("#taHoldText") == "250 ms"
     # Las dos no pueden ser nada. Al volver a normal queda lo de tocarla.
     t.click("#list [data-id=nada]"); t.click("#taHeld"); t.click("#list [data-id=nada]")
     assert "Una de las dos" in t.inner_text("#msg") and now() == "Al tocarla: Nada. Al mantenerla: Copiar."
-    t.click("#taTap"); t.select_option("#taKey", "41"); t.select_option("#taRole", "0"); assert now() == "Hace: Esc."
+    t.click("#taTap"); t.click("#list [data-id=\'0,0,41,0\']"); t.click("#taModes [data-value=\'0\']"); assert now() == "Hace: Esc."
     t.click("#list [data-id=escctrl]"); assert now() == "Al tocarla: Esc. Al mantenerla: Ctrl." and t.get_attribute("#list [data-id=escctrl]", "aria-current") == "true"
     pick("MetaLeft"); t.click("#list [data-id=mantener]"); assert now() == "Al tocarla: Nada. Al mantenerla: Win."
-    pick("KeyV"); t.select_option("#taRole", "4"); assert "se queda pulsada" in now()
-    t.click("#list button:has-text('Subir volumen')"); assert "no puede quedarse" in t.inner_text("#msg") and t.input_value("#taRole") == "0"
-    t.click("#taReset"); t.select_option("#taRole", "4")
-    pick("KeyB"); t.select_option("#taRole", "5")
+    pick("KeyV"); t.click("#taModes [data-value=\'4\']"); assert "se queda pulsada" in now()
+    t.click("#list button:has-text('Subir volumen')"); assert "no puede quedarse" in t.inner_text("#msg") and t.get_attribute("#taModes [data-value='0']", "aria-checked") == "true"
+    t.click("#taReset"); t.click("#taModes [data-value=\'4\']")
+    pick("KeyB"); t.click("#taModes [data-value=\'5\']")
     assert t.get_attribute(".key[data-code=MetaLeft]", "data-note") == "Nada / Win" and app.device()["Writes"] == 0
     t.click("#apply"); text = t.inner_text("#qText")
     assert "Caps: al tocarla, Esc; al mantenerla, Ctrl." in text and "V: V, y se queda pulsada." in text, text
@@ -756,23 +841,25 @@ def teclas(app):
     original = app.device()["SavedActions"]
     pick = lambda code: t.click(f".key[data-code={code}]")
     saved = lambda code: list(base64.b64decode(app.device()["SavedActions"][0])[t.evaluate("c=>items.find(k=>k.code===c).slot", code) * 4:][:4])
-    assert t.evaluate("items.every(k=>k.b.dataset.note==='')") and t.is_disabled("#taKey")
-    # El nombre de fábrica de cada tecla es el del dibujo.
-    named = t.evaluate("items.filter(k=>k.label.length===1).filter(k=>actionName(keys.fabrica[k.slot])!==k.label).map(k=>k.label)")
-    assert named == [], named
+    assert t.evaluate("items.every(k=>k.b.dataset.note==='')") and t.is_hidden("#taCatch")
+    # El nombre de fábrica de cada tecla es el del dibujo. En los signos, lo que escribe Windows con su idioma.
+    app.until("writing.signos.length>40")
+    named = t.evaluate("items.filter(k=>/^[A-Z0-9]$/.test(k.label)).filter(k=>actionName(keys.fabrica[k.slot])!==k.label).map(k=>k.label)")
+    typed = t.evaluate("writing.signos.filter(s=>!s.con.length&&items.some(k=>usageFrom(k.code)===s.tecla&&actionName(keys.fabrica[k.slot])!==s.c.toLocaleUpperCase('es'))).map(s=>s.c)")
+    assert named == typed == [], (named, typed)
     t.click("#list button[data-id='nada']"); assert "Primero" in t.inner_text("#msg")
     pick("CapsLock"); assert t.inner_text("#taNow") == "Hace: Bloq Mayús, lo de siempre."
-    t.select_option("#taKey", "41"); assert t.inner_text("#taNow") == "Hace: Esc."
+    t.click("#list [data-id=\'0,0,41,0\']"); assert t.inner_text("#taNow") == "Hace: Esc."
     pick("KeyK"); t.click("#list button:has-text('Recortar la pantalla')")
     pick("F9"); t.click("#list button:has-text('Subir volumen')")
     pick("MetaLeft"); t.click("#list button[data-id='nada']")
     pick("KeyJ"); t.click("#taCatch"); t.keyboard.press("Control+Shift+KeyM")
     assert t.inner_text("#taNow") == "Hace: Ctrl + Shift + M." and t.is_checked("#taCtrl") and t.is_disabled("#taAlt")
-    t.uncheck("#taShift"); assert t.inner_text("#taNow") == "Hace: Ctrl + M."
+    t.click("label:has(#taShift)"); assert t.inner_text("#taNow") == "Hace: Ctrl + M."
     pick("KeyL"); t.click("#taCatch"); t.keyboard.press("Shift"); assert t.inner_text("#taNow") == "Hace: Shift."
     t.click("#taReset"); assert t.inner_text("#taNow") == "Hace: L, lo de siempre."
     pick("KeyZ"); t.keyboard.press("KeyB"); assert t.inner_text("#taNow") == "Hace: Z, lo de siempre."   # Sin el botón no se escucha nada.
-    pick("Fn"); assert t.is_disabled("#taKey") and "Fn no se cambia" in t.inner_text("#taNow")
+    pick("Fn"); assert t.is_disabled("#taCatch") and "Fn no se cambia" in t.inner_text("#taNow")
     t.click("#list button[data-id='nada']"); assert t.evaluate("pending()") == 5 and app.device()["Writes"] == 0
     t.click("#apply"); assert "Caps: Esc." in t.inner_text("#qText"); t.click("#question .primary"); app.settled()
     assert [saved(c) for c in ("CapsLock", "KeyK", "F9", "MetaLeft", "KeyJ", "Fn")] == [
@@ -812,15 +899,15 @@ def fn_y_laptop(app):
     assert named == {"Escape": "Reset", "F1": "Brillo −", "F3": "Calc.", "F8": "Play", "F10": "Mudo", "F12": "Vol +", "MetaLeft": "Bloq Win", "Backspace": "Ahorro", "Backslash": "Efecto",
                      "ArrowUp": "Luz +", "KeyO": "Fin", "KeyP": "Insert", "KeyA": "", "Space": ""}, named
     assert t.evaluate("items.every(k=>isFactory(k.slot)&&!k.b.classList.contains('draft'))") and t.is_disabled("#apply") and t.is_hidden("#restoreKeys")
-    pick("F12"); assert now() == "Hace: Subir volumen, lo de siempre." and t.inner_text("#taName") == "Fn + F12" and t.is_hidden("#taRole") and t.is_hidden("#taHalves")
+    pick("F12"); assert now() == "Hace: Subir volumen, lo de siempre." and t.inner_text("#taName") == "Fn + F12" and t.locator("#taModes button").count() == 0 and t.is_hidden("#taHalves")
     pick("Escape"); assert "Borra los ajustes" in t.inner_text("#taRoleNote")
-    pick("Fn"); assert "Fn no se cambia" in now() and t.is_disabled("#taKey")
+    pick("Fn"); assert "Fn no se cambia" in now() and t.is_disabled("#taCatch")
     t.click("#list [data-id=nada]"); assert "Fn no se cambia" in t.inner_text("#msg") and t.evaluate("pending()") == 0
 
     # Con Fn no hace falta mantener. Con la tecla sola, sí: 1 segundo, nunca menos de medio, y no en Tocar.
     pick("Escape"); t.click("#list [data-id=nada]")
     pick("F5"); choose("Apagar la laptop"); assert now() == "Hace: Apagar la laptop." and note("F5") == "Apagar"
-    pick("KeyL"); choose("Bloquear la sesión"); pick("KeyM"); t.select_option("#taKey", "7"); t.check("#taWin")
+    pick("KeyL"); choose("Bloquear la sesión"); pick("KeyM"); t.click("#list [data-id=\'0,0,7,0\']"); t.click("label:has(#taWin)")
     assert now() == "Hace: Win + D." or now() == "Hace: Ver el escritorio.", now()
     t.click("#taAlone"); assert note("F5") == "" and note("KeyL") == "" and t.evaluate("pending()") == 4 and t.evaluate("drafts.teclas.size") == 0
     pick("F4"); choose("Suspender la laptop")
@@ -828,10 +915,10 @@ def fn_y_laptop(app):
     hold(100); assert t.inner_text("#taHoldText") == "500 ms" and t.input_value("#taHold") == "500"
     hold(700); assert t.inner_text("#taHoldText") == "700 ms"
     t.click("#taTap"); choose("Apagar la laptop"); assert "solo puede ir en Mantener" in t.inner_text("#msg") and now().startswith("Al tocarla: F4.")
-    t.select_option("#taKey", "41"); assert now() == "Al tocarla: Esc. Al mantenerla: Suspender la laptop."
-    pick("F6"); t.select_option("#taRole", "3"); assert t.inner_text("#taHoldText") == "200 ms"      # En dos funciones que ya había, sube a medio segundo.
+    t.click("#list [data-id=\'0,0,41,0\']"); assert now() == "Al tocarla: Esc. Al mantenerla: Suspender la laptop."
+    pick("F6"); t.click("#taModes [data-value=\'3\']"); assert t.inner_text("#taHoldText") == "200 ms"      # En dos funciones que ya había, sube a medio segundo.
     choose("Apagar la laptop"); assert now() == "Al tocarla: F6. Al mantenerla: Apagar la laptop." and t.inner_text("#taHoldText") == "500 ms"
-    t.select_option("#taRole", "0"); assert now() == "Hace: F6, lo de siempre."
+    t.click("#taModes [data-value=\'0\']"); assert now() == "Hace: F6, lo de siempre."
     pick("KeyA"); choose("Suspender la laptop"); assert "SnapKey" in t.inner_text("#msg") and now() == "Hace: A, lo de siempre."
     pick("CapsLock"); choose("Bloquear la sesión"); assert now() == "Hace: Bloquear la sesión."
 
@@ -935,7 +1022,7 @@ def programas(app):
     top = t.evaluate("programs[1].nombre"); assert now() == f"Hace: Abrir {top}." and links() == {first: (0x7C, 6), top: (0x7D, 6)}
     pick("F11"); find(); t.fill("#prSearch", first); t.locator("#prList").get_by_text(first, exact=True).first.click(); closed()   # Ya estaba: usa el mismo.
     assert now() == f"Hace: Abrir {first}." and len(links()) == 2 and t.evaluate("programs.length") == 2
-    t.click("#taWithFn"); pick("KeyB"); t.evaluate("$('list').querySelectorAll('details')[0].open=true"); t.locator("#list").get_by_text(first, exact=True).first.click(); assert now() == f"Hace: Abrir {first}."
+    t.click("#taWithFn"); pick("KeyB"); t.evaluate("$('list').querySelector('[data-group=\"Abrir un programa\"]').open=true"); t.locator("#list").get_by_text(first, exact=True).first.click(); assert now() == f"Hace: Abrir {first}."
     t.click("#taAlone")
 
     # Un archivo; otro con el mismo nombre; el primero otra vez; un acceso directo con su propia tecla; y cancelar el cuadro de Windows.
@@ -991,9 +1078,10 @@ def macros(app):
     original = base64.b64decode(app.device()["Macros"])
     stored = lambda n: list(base64.b64decode(app.device()["Macros"])[n * 256:][:256])
     note = lambda n: t.inner_text(f"#list [data-id='{n}'] small")
-    open_ = lambda n: t.click(f"#list [data-id='{n}']")
-    chips = lambda: [c for c in t.locator("#maSteps button:not(.pause)").all_inner_texts()]
-    steps = lambda: t.evaluate("stepsOf(macroNow())")
+    open_ = lambda n: t.evaluate("n=>chooseItem(n)", n)    # La lista solo enseña un lugar libre.
+    chips = lambda: t.locator("#maSteps button").all_inner_texts()
+    kind = lambda: t.evaluate("[...$('maKinds').children].find(b=>b.getAttribute('aria-checked')==='true')?.dataset.id??''")
+    steps = lambda: t.evaluate("shownSteps()")
     order = lambda: [s[:2] for s in steps()]
     tap = lambda code: t.click(f".key[data-code={code}]")
     slide = lambda name, n: t.evaluate("([id,n])=>{$(id).value=n;$(id).oninput()}", [name, n])
@@ -1005,14 +1093,16 @@ def macros(app):
             data += [code, down << 7 | ms] if 0 < ms < 128 else [code, down << 7, ms & 255, ms >> 8]
         return data + [0] * (256 - len(data))
 
-    # Las ocho del teclado: dos de ejemplo y seis vacías, con el orden de las teclas en el dibujo.
-    assert [note(n) for n in range(8)] == ["4 pulsaciones, 5 veces"] * 2 + ["Vacía"] * 6 and app.state() == "Macros guardadas en el teclado"
-    assert chips() == ["A", "B", "C", "Espacio"] and t.inner_text("#maTimesText") == "5 veces" and t.inner_text("#maPauseText") == "30 ms"
+    # Las del teclado: dos de ejemplo, que escriben un texto, y un lugar libre. Cada tecla del dibujo lleva su orden.
+    rows = lambda: t.evaluate("macroRows().map(r=>[r.id,r.name,r.note])")
+    assert rows() == [[0, "Macro 1", "Escribe «abc », 5 veces"], [1, "Macro 2", "Escribe «123 », 5 veces"], [2, "Nueva macro", "Quedan 6 lugares"]] and app.state() == "Macros guardadas en el teclado", rows()
+    assert kind() == "texto" and t.input_value("#maText") == "abc " and not t.is_checked("#maSend") and t.inner_text("#maTimesText") == "5 veces"
     assert [t.get_attribute(f".key[data-code={c}]", "data-note") for c in ("KeyA", "KeyB", "KeyC", "Space", "KeyD")] == ["1", "2", "3", "4", ""]
     # Pasar deprisa a otra pestaña mientras lee: las dos acaban leyendo solas.
     for one, two, ready in (("macros", "teclas", "keys!==null"), ("teclas", "macros", "macros!==null")):
         app.tab("disenos"); app.check(); app.tab(one); app.tab(two); assert t.evaluate("working").startswith("Leyendo"); app.until(ready, 12); app.settled()
-    open_(2); assert t.is_disabled("#maClear") and t.is_disabled("#maTimes") and t.is_disabled("#maUse") and t.is_disabled("#apply") and "Grabar" in t.inner_text("#maEmpty")
+    open_(2); assert all(t.is_disabled("#" + b) for b in ("maClear", "maTimes", "maUse", "maTry", "apply")) and kind() == "" and t.is_visible("#maStart") and t.locator("#maReady button").count() == 3
+    t.click("#maKinds [data-id=pasos]"); assert kind() == "pasos" and t.is_hidden("#maStart") and "Grabar" in t.inner_text("#maEmpty") and t.evaluate("pending()") == 0
 
     # Grabar: una combinación, una tecla que se repite sola, y otra que sigue pulsada al parar.
     t.keyboard.press("KeyZ"); assert steps() == []     # Sin el botón no se escucha nada.
@@ -1021,48 +1111,52 @@ def macros(app):
     for _ in range(4): t.keyboard.down("KeyG")
     t.keyboard.up("KeyG"); tap("KeyX"); t.keyboard.down("KeyH"); t.click("#maRecord"); t.keyboard.up("KeyH")
     assert order() == [[224, 1], [6, 1], [6, 0], [224, 0], *pairs(10, 11)] and all(1 <= s[2] <= 60000 for s in steps()), steps()
-    assert chips() == ["Ctrl ↓", "C", "Ctrl ↑", "G", "H"] and t.inner_text("#maRecord") == "Grabar de nuevo" and note(2) == "4 pulsaciones" and app.state() == "1 macro sin guardar"
-    # Un clic, una pausa y una tecla del dibujo.
-    t.select_option("#maAdd", "240"); t.select_option("#maAdd", "pausa"); assert t.locator("#maSteps button").last.inner_text() == "0,5 s"; tap("Enter"); tap("KeyG"); tap("Fn")
-    assert "Fn no se puede" in t.inner_text("#msg") and chips() == ["Ctrl ↓", "C", "Ctrl ↑", "G", "H", "Clic izquierdo", "Enter", "G"] and t.input_value("#maAdd") == ""
-    assert t.locator("#maSteps .pause").last.inner_text() == "0,5 s" and t.get_attribute(".key[data-code=KeyG]", "data-note") == "3 7", steps()
-    t.locator("#maSteps .pause").last.click(); assert steps()[-5][2] == 30
-    # Quitar un paso quita también su pareja: nada se queda pulsado.
-    t.click("#maSteps button:has-text('Ctrl ↑')"); assert order() == pairs(6, 10, 11, 240, 40, 10) and chips()[0] == "C"
-    t.locator("#maSteps button:has-text('G')").last.click(); assert order() == pairs(6, 10, 11, 240, 40)
-    slide("maTimes", 3); slide("maPause", 50); assert t.inner_text("#maTimesText") == "3 veces" and t.inner_text("#maPauseText") == "50 ms" and {s[2] for s in steps()} == {50}
-    t.fill("#maName", "Buen juego"); assert t.inner_text("#viewTitle") == "Buen juego" and note(2) == "5 pulsaciones, 3 veces" and t.is_disabled("#maUse")
-    open_(3); assert t.input_value("#maName") == ""; t.select_option("#maAdd", "pausa"); assert "después de una tecla" in t.inner_text("#msg") and steps() == []
+    assert chips() == ["Ctrl + C", "G", "H"] and t.inner_text("#maRecord") == "Regrabar" and note(2) == "3 pasos" and app.state() == "1 macro sin guardar"
+    # Un clic y teclas del dibujo. Un paso elegido se mueve, se repite, espera y se quita entero: nada se queda pulsado.
+    t.select_option("#maAdd", "240"); tap("Enter"); tap("KeyG"); tap("Fn")
+    assert "Fn no se puede" in t.inner_text("#msg") and chips() == ["Ctrl + C", "G", "H", "Clic izquierdo", "Enter", "G"] and t.input_value("#maAdd") == ""
+    assert t.get_attribute(".key[data-code=KeyG]", "data-note") == "3 7" and t.is_hidden("#maTools"), steps()
+    piece = lambda name: t.locator("#maSteps button", has_text=name).first.click()
+    piece("Clic"); assert t.is_visible("#maTools"); slide("maWait", 500); assert t.inner_text("#maWaitText") == "0,5 s" and t.locator("#maSteps span").all_inner_texts()[-1] == "0,5 s" and steps()[-5][2] == 500
+    t.click("#maLeft"); assert chips() == ["Ctrl + C", "G", "Clic izquierdo", "H", "Enter", "G"]; t.click("#maRight"); t.click("#maTwice"); assert chips().count("Clic izquierdo") == 2; t.click("#maCut"); assert t.is_hidden("#maTools")
+    piece("Ctrl"); assert t.is_disabled("#maLeft"); t.click("#maCut"); assert order() == pairs(10, 11, 240, 40, 10), chips()
+    t.click("#maEven"); assert {s[2] for s in steps()} == {30} and t.is_disabled("#maEven"); slide("maTimes", 3); assert t.inner_text("#maTimesText") == "3 veces"
+    t.fill("#maName", "Buen juego"); assert t.inner_text("#viewTitle") == "Buen juego" and note(2) == "5 pasos, 3 veces" and t.is_disabled("#maUse")
+    # Probarla solo enciende el dibujo: no envía nada. Sale las tres veces, y al volver se ve otra vez dónde ponerla.
+    writes = app.device()["Writes"]; t.click("#maTry"); app.settled(); assert t.inner_text("#maLast") == "Pruébala aquí" and t.is_hidden("#maPut")
+    t.click("#maPress"); app.until("items.some(k=>k.display==='#ffcb47')", 3); app.until("!run", 5); assert t.evaluate("heard.strokes.length") == 15 and "Salieron todas" in t.inner_text("#maTold") and app.device()["Writes"] == writes
+    t.click("#maTry"); assert t.is_visible("#maPut") and t.evaluate("heard") is None
+    open_(3); assert t.input_value("#maName") == "" and steps() == [] and kind() == ""; t.click("#maKinds [data-id=pasos]")
     # Al salir de la ventana deja de grabar y suelta lo pulsado. Vaciar deja la macro como estaba guardada: vacía.
     t.click("#maRecord"); t.keyboard.down("KeyA"); t.evaluate("window.dispatchEvent(new Event('blur'))"); t.keyboard.up("KeyA")
     assert t.evaluate("recording") is None and order() == pairs(4) and "saliste de esta ventana" in t.inner_text("#msg") and t.evaluate("pending()") == 2
-    t.click("#maClear"); assert steps() == [] and t.evaluate("pending()") == 1 and note(3) == "Vacía"
+    t.click("#maClear"); assert steps() == [] and t.evaluate("pending()") == 1 and rows()[3] == [3, "Nueva macro", "Quedan 5 lugares"]
     # También se detiene al abrir Ayuda, al preguntar, al Comprobar y al desconectarse, y lo grabado queda sin guardar.
     unplug = lambda: (app.device(Discovery=0), t.evaluate("listeners.get('conexion')()"), app.until("kb.conexion==='absent'"))
     for name, stop, after in (("Ayuda", lambda: t.click("#help"), lambda: t.click("#about .primary")),
                               ("pregunta", lambda: (app.close(expect_exit=False), t.wait_for_selector("#question[open]")), lambda: t.click("#qButtons button:nth-child(1)")),
                               ("Comprobar", lambda: t.click("#check"), app.settled), ("desconexión", unplug, lambda: (app.device(Discovery=1), app.check()))):
-        t.click("#maRecord"); t.keyboard.press("KeyA"); t.keyboard.down("KeyB"); stop(); t.keyboard.up("KeyB")
+        t.click("#maKinds [data-id=pasos]"); t.click("#maRecord"); t.keyboard.press("KeyA"); t.keyboard.down("KeyB"); stop(); t.keyboard.up("KeyB")
         assert t.evaluate("recording") is None and order() == pairs(4, 5) and t.evaluate("pending()") == 2, (name, steps())
-        after(); app.until("macros!==null"); app.settled(); assert note(3) == "2 pulsaciones" and app.state() == "2 macros sin guardar", (name, app.state()); t.click("#maClear")
+        after(); app.until("macros!==null"); app.settled(); assert note(3) == "2 pasos" and app.state() == "2 macros sin guardar", (name, app.state()); t.click("#maClear")
     assert app.device()["Writes"] == 0 and app.files("Respaldos") == []
 
     # Guardar una: sus bytes, su copia y las otras siete iguales.
-    open_(2); mine = steps(); t.click("#apply"); text = t.inner_text("#qText"); assert "Buen juego: 5 pulsaciones, 3 veces." in text and "castigan" in text, text
+    open_(2); mine = steps(); t.click("#apply"); text = t.inner_text("#qText"); assert "Buen juego: 5 pasos, 3 veces." in text and "castigan" in text, text
     t.click("#qButtons button:nth-child(1)"); assert app.device()["Writes"] == 0
     t.click("#apply"); t.click("#question .primary"); open_(3); tap("KeyQ"); assert t.evaluate("working") == "Guardando las macros"; app.settled()   # Otra, mientras se guarda.
-    assert stored(2) == packed(3, mine) and "Macro guardada" in t.inner_text("#msg"), (app.state(), stored(2)[:40])
+    assert stored(2) == packed(3, mine) and "Guardada en el teclado" in t.inner_text("#msg"), (app.state(), stored(2)[:40])
     assert t.evaluate("pending()") == 1 and order() == pairs(20) and stored(3) == [0] * 256, app.state(); t.click("#maClear"); open_(2); assert t.evaluate("pending()") == 0 and steps() == mine
     device = app.device(); others = lambda: base64.b64decode(app.device()["Macros"])[:512] + base64.b64decode(app.device()["Macros"])[768:]
     assert others() == original[:512] + original[768:] and (device["Writes"], device["MacroSaves"]) == (5, 1) and app.mode() == ORIGINAL and app.files("Respaldos") == ["macros.json"]
 
     # Ponerla en tres teclas, una por modo. Usa la tecla entera.
-    t.click("#maUse"); assert t.evaluate("tab") == "teclas" and "«Buen juego»" in t.inner_text("#msg"); app.until("keys!==null"); app.settled()
+    t.click("#maUse"); assert t.evaluate("tab") == "teclas" and app.until("keys!==null") is None and "«Buen juego»" in t.inner_text("#note"); app.settled()
     for code, mode, says in (("F8", "0", ""), ("F9", "1", ", hasta volver a pulsarla"), ("F10", "2", ", mientras la mantienes")):
         # La primera ya la pide la pestaña Macros: basta con tocar la tecla.
-        tap(code); assert t.is_visible("#taMacro") == (code == "F8"); t.click("#list [data-id=macro-2]"); t.select_option("#taMacro", mode)
-        assert t.inner_text("#taNow") == f"Hace: Buen juego{says}." and t.is_hidden("#taRole") and t.get_attribute("#list [data-id=macro-2]", "aria-current") == "true"
-    tap("F7"); t.select_option("#taRole", "3"); t.click("#list [data-id=macro-0]"); assert t.inner_text("#taNow") == "Hace: Macro 1."; t.click("#taReset")
+        tap(code); assert ("Una vez" in t.inner_text("#taModes")) == (code == "F8"); t.click("#list [data-id=macro-2]"); t.click(f"#taModes [data-value='{mode}']")
+        assert t.inner_text("#taNow") == f"Hace: Buen juego{says}." and t.locator("#taModes button").count() == 3 and t.get_attribute("#list [data-id=macro-2]", "aria-current") == "true"
+    tap("F7"); t.click("#taModes [data-value=\'3\']"); t.click("#list [data-id=macro-0]"); assert t.inner_text("#taNow") == "Hace: Macro 1."; t.click("#taReset")
     save(); saved = base64.b64decode(app.device()["SavedActions"][0]); slot = lambda code: t.evaluate("c=>items.find(k=>k.code===c).slot", code)
     assert [list(saved[slot(c) * 4:][:4]) for c in ("F7", "F8", "F9", "F10")] == [[0, 0, 0x40, 0], [9, 0, 2, 0], [9, 1, 2, 0], [9, 2, 2, 0]], app.state()
     time.sleep(.6); app.close(); t = app.open(); app.until("keys!==null"); app.settled()          # Sin abrir Macros, Teclas ya sabe cuáles hay y cómo se llaman.
@@ -1071,27 +1165,27 @@ def macros(app):
     open_(2); assert t.input_value("#maName") == "Buen juego" and steps() == mine and t.is_enabled("#maUse")
 
     # Llena: deja de grabar sola, con todo suelto. A mano, tampoco cabe más. Aun así se guarda entera.
-    open_(6); t.click("#maRecord"); t.keyboard.down("ShiftLeft")
+    open_(6); t.click("#maKinds [data-id=pasos]"); t.click("#maRecord"); t.keyboard.down("ShiftLeft")
     for _ in range(140):
         t.keyboard.press("KeyJ")
         if not t.evaluate("Boolean(recording)"): break
-    t.keyboard.up("ShiftLeft"); size = lambda: t.evaluate("sizeOf(stepsOf(macroNow()))")
+    t.keyboard.up("ShiftLeft"); size = lambda: t.evaluate("sizeOf(shownSteps())")
     assert "llena" in t.inner_text("#msg") and 200 < size() <= 250 and [s[:2] for s in steps()][-1] == [225, 0] and sum(s[1] for s in steps()) * 2 == len(steps()), size()
-    slide("maPause", 30)
+    t.click("#maEven")
     for _ in range(70):
         tap("KeyL")
         if t.inner_text("#msg"): break
-    assert "Ya no caben" in t.inner_text("#msg") and 246 < size() <= 250; big = steps()
+    assert "No cabe más" in t.inner_text("#msg") and 246 < size() <= 250; big = steps()
     writes = app.device()["Writes"]; save(); assert stored(6) == packed(1, big) and stored(2) == packed(3, mine) and app.device()["Writes"] == writes + 5, app.state()
 
     # Una de otro programa, con una tecla que nunca se suelta: se ve, no se toca y sobrevive a los demás cambios.
     alien = [1, 0, 4, 0x9E] + [0] * 252; data = bytearray(base64.b64decode(app.device()["Macros"])); clean = bytes(data); data[5 * 256:6 * 256] = bytes(alien)
     app.device(Macros=base64.b64encode(data).decode()); app.check(); app.until("macros!==null"); app.settled(); open_(5)
-    assert note(5) == "De otro programa" and all(t.is_disabled("#" + b) for b in ("maRecord", "maAdd", "maClear", "maTimes", "maPause", "apply"))
+    assert note(5) == "De otro programa" and all(t.is_disabled("#" + b) for b in ("maClear", "maTimes", "maUse", "apply"))
     tap("KeyA"); assert "otro programa" in t.inner_text("#msg") and t.evaluate("pending()") == 0
     r = t.evaluate("call('macros.guardar',{macros:{5:{veces:1,pasos:[[4,1,30],[4,0,30]]}}})"); assert "otro programa" in r["problema"] and stored(5) == alien
     app.check(); app.until("macros!==null"); app.settled(); open_(0); t.click("#maClear"); t.click("#apply"); assert "queda vacía" in t.inner_text("#qText"); t.click("#question .primary"); app.settled()
-    assert stored(0) == [0] * 256 and stored(5) == alien and stored(1) == list(original[256:512]) and note(0) == "Vacía", app.state()
+    assert stored(0) == [0] * 256 and stored(5) == alien and stored(1) == list(original[256:512]) and rows()[-1] == [0, "Nueva macro", "Quedan 4 lugares"], (app.state(), rows())
 
     # GearHub cambió otra entretanto: no se escribe. Desconectado a mitad: se avisa, la copia sigue y todo vuelve.
     app.device(Macros=base64.b64encode(clean).decode()); writes = app.device()["Writes"]
@@ -1107,15 +1201,106 @@ def macros(app):
     open_(3); tap("KeyA"); t.click("#apply"); t.click("#question .primary"); t.click("#maClear"); assert t.evaluate("working") == "Guardando las macros"; app.settled()
     if steps() or t.evaluate("pending()") != 1: wrong.append(f"vaciarla mientras se guardaba se perdió: {chips()}, {t.evaluate('pending()')} sin guardar")
     open_(6); tap("KeyL"); t.click("#keysDiscard")
-    if note(6) != "Vacía": wrong.append(f"tras Descartar la lista sigue diciendo «{note(6)}»")
-    while not t.inner_text("#msg").startswith("Ya no caben"): tap("KeyL")
-    slide("maPause", 500); t.select_option("#maAdd", "240")
-    left = [t.input_value("#maPause"), t.inner_text("#maPauseText"), t.input_value("#maAdd")]
-    if left != ["30", "30 ms", ""]: wrong.append(f"lo rechazado se queda en los controles: {left}")
+    if [r for r in rows() if r[0] == 6] and rows()[-1][1] != "Nueva macro": wrong.append(f"tras Descartar la lista sigue diciendo {rows()}")
+    while not t.inner_text("#msg").startswith("No cabe"): tap("KeyL")
+    t.select_option("#maAdd", "240")
+    if t.input_value("#maAdd"): wrong.append("lo rechazado se queda en los controles")
     t.click("#keysDiscard"); app.device(Macros=base64.b64encode(data).decode()); app.check(); app.until("macros!==null"); app.settled(); open_(5)
     if t.is_enabled("#maUse"): wrong.append("«Ponerla en una tecla» se puede pulsar con una macro de otro programa, que Teclas no ofrece")
     assert not wrong, wrong
     app.close()
+
+
+def simbolos(app):
+    """La arroba con Fn + 2, todos los símbolos de Windows, el mouse en una tecla, y el buscador."""
+    t = app.open(); app.tab("teclas"); app.until("keys!==null&&writing.signos.length>40"); app.settled()
+    slot = lambda code: t.evaluate("c=>items.find(k=>k.code===c).slot", code)
+    fn = lambda code: list(base64.b64decode(app.device()["Fn"][0])[slot(code) * 4:][:4])
+    note = lambda code: t.get_attribute(f".key[data-code={code}]", "data-note")
+    act = lambda c: t.evaluate("c=>signAction(signOf.get(c))", c)
+    save = lambda: (t.click("#apply"), t.click("#question .primary"), app.settled())
+    # Están todos los que Windows sabe escribir, y cada uno es una acción distinta que el teclado acepta.
+    shown = t.evaluate("[...$('list').querySelector('[data-group=Símbolos]').querySelectorAll('button')].map(b=>b.textContent)")
+    assert set("@#$%&/\\|()[]{}<>=+-_*'\"~^?!.,;:") <= set(shown) and len(shown) == len(set(shown)), shown
+    assert t.evaluate("new Set(writing.signos.map(s=>signAction(s).join())).size===writing.signos.length")
+    # De fábrica Fn + 2 no hace nada. Un clic lo prepara y solo Guardar lo escribe.
+    t.click("#taIdeas button:has-text('@')"); assert t.locator("#taShow kbd").all_inner_texts() == ["Fn + 2", "@"] and note("Digit2") == "@" and t.evaluate("onFn") and app.device()["Writes"] == 0
+    assert t.get_attribute(f"#list [data-id='{','.join(map(str, act('@')))}']", "aria-current") == "true"
+    # A mano: otra tecla, otro símbolo, y la rueda del mouse.
+    t.click(".key[data-code=KeyG]"); t.click(f"#list [data-id='{','.join(map(str, act('#')))}']"); assert t.inner_text("#taNow") == "Hace: #."
+    t.click(".key[data-code=KeyH]"); t.click("#list button:has-text('Rueda hacia arriba')"); save()
+    assert (fn("Digit2"), fn("KeyG"), fn("KeyH")) == (act("@"), act("#"), [1, 0, 245, 1]), app.state()
+    # Todos los dibujados de una vez: respeta las que ya hacen algo.
+    t.click("#taAlone"); t.click("#taWithFn"); t.evaluate("chosen.clear();changed()"); t.click("#taPrinted"); count = t.evaluate("pending()")
+    assert count >= 12 and "Preparadas" in t.inner_text("#msg") and note("Digit3") == "#" and note("Comma") == "<" and note("Digit2") == "@"; t.click("#keysDiscard")
+    app.close(); t = app.open(); app.until("keys!==null&&writing.signos.length>40"); app.settled(); t.click("#taWithFn"); assert note("Digit2") == "@"
+    t.click("#restoreKeys"); t.click("#question .primary"); app.settled(); assert fn("Digit2") == [0] * 4
+
+    # El buscador lleva al sitio o lo deja preparado, desde cualquier pestaña, y nunca escribe en el teclado.
+    writes = app.device()["Writes"]; found = lambda: t.locator("#found button > span").all_inner_texts()
+    app.tab("efectos"); t.keyboard.press("Control+KeyK"); assert t.is_visible("#found") and len(found()) == 7
+    t.fill("#find", "ARROBÁ"); assert found()[0] == "Escribir @ con Fn + 2"; t.keyboard.press("Enter"); app.until("tab==='teclas'&&pending()===1"); assert t.is_hidden("#found") and note("Digit2") == "@"
+    t.fill("#find", "numeral"); assert "Escribe #" in found()[0] and "Fn + 2" in found()[0]; t.keyboard.press("Enter"); assert note("Digit2") == "#"; t.click("#keysDiscard")   # Con una tecla elegida, va para ella.
+    t.fill("#find", "linterna"); t.keyboard.press("Enter"); app.until("tab==='macros'&&pending()===1"); assert t.inner_text("#viewTitle") == "Linterna que parpadea"; t.click("#keysDiscard")
+    t.fill("#find", "aurora"); t.click("#found button:has-text('Movimiento')"); assert t.evaluate("tab") == "movimiento" and t.inner_text("#viewTitle") == "Aurora"
+    t.fill("#find", "zzqx"); assert found() == [] and "No lo encuentro" in t.inner_text("#found"); t.keyboard.press("Escape"); assert t.is_hidden("#found") and t.input_value("#find") == ""
+    app.tab("probar"); t.fill("#find", ""); t.click("#find"); t.keyboard.type("volumen"); assert t.input_value("#find") == "volumen" and not t.evaluate("tr.seen.size"); t.keyboard.press("Escape")
+    for goal in t.evaluate("goals.map(g=>g[0])"):                 # Ningún resultado falla ni guarda nada por su cuenta.
+        t.evaluate("n=>{const s=searchable().find(s=>s.name===n);s.use()}", goal); app.settled(); app.until("!working")
+        if t.evaluate("Object.values(drafts).some(d=>d.size)"): t.evaluate("for(const d of Object.values(drafts))d.clear();changed()")
+    assert app.device()["Writes"] == writes and not app.errors, app.errors
+    app.close()
+
+
+def macros_utiles(app):
+    """Cambio de arma, linterna y texto: se preparan con un clic, se ajustan, y van a su tecla con el modo que les toca."""
+    t = app.open(); app.tab("macros"); app.until("macros!==null"); app.settled()
+    steps = lambda: t.evaluate("shownSteps()"); slide = lambda name, n: t.evaluate("([id,n])=>{$(id).value=n;$(id).oninput()}", [name, n])
+    save = lambda: (t.click("#apply"), t.click("#question .primary"), app.settled()); step = lambda: t.inner_text("#steps [aria-current]")
+    t.click("#list [data-id=arma]"); first, *rest = [steps()[n:n + 2] for n in range(0, len(steps()), 2)]
+    # El primer toque sale ya; después espera, y el resto va a 8 por segundo. Nunca queda una tecla pulsada.
+    assert first[0][:2] == [20, 1] and first[1][2] == 250 and all(a[:2] == [20, 1] and b[:2] == [20, 0] and a[2] + b[2] == 125 for a, b in rest) and len(rest) > 30, steps()[:6]
+    assert t.evaluate("readRepeat(shownSteps())") == {"tecla": 20, "espera": 250, "veces": 8} and t.get_attribute(".key[data-code=KeyQ]", "data-note") == "8 /s" and "0,25 s" in t.inner_text("#maLineText")
+    for rate in range(2, 21):
+        for wait in (0, 300, 1000):
+            assert t.evaluate("r=>{const p=buildRepeat(r),b=readRepeat(p);return sizeOf(p)<=250&&p.length>=16&&b.veces===r.veces&&(b.espera===r.espera||r.espera<1000/r.veces&&!b.espera)}", dict(tecla=9, espera=wait, veces=rate)), (rate, wait)
+    slide("maRate", 12); slide("maGrace", 400); t.click(".key[data-code=KeyE]"); assert t.evaluate("readRepeat(shownSteps())") == {"tecla": 8, "espera": 400, "veces": 12} and t.inner_text("#maKey") == "E"
+    t.select_option("#maClick", "240"); assert t.inner_text("#maKey") == "Clic izquierdo" and t.inner_text("#maUse") == "Ponerla en una tecla"; t.click(".key[data-code=KeyQ]")
+    # Probarla antes de guardar: un toque la pulsa una vez; mantenida, se repite a su ritmo y para al soltar. Con la tecla o con el botón.
+    told = lambda: t.inner_text("#maTold"); count = lambda: t.evaluate("heard.count"); t.click("#maTry"); app.settled(); assert "Mantén Q" in told() and t.inner_text("#maPress") == "Q"
+    t.keyboard.press("KeyQ", delay=60); app.until("!run"); assert count() == 1 and "una sola vez" in told(), told()
+    t.keyboard.down("KeyQ"); app.until("items.find(k=>k.code==='KeyQ').display==='#ffcb47'", 3); time.sleep(1.5); t.keyboard.up("KeyQ"); app.until("!run"); held = t.evaluate("heard.ms")
+    assert abs(count() - (1 + (held - 400) / 1000 * 12)) < 2.2 and f"salió {count()} veces" in told() and t.evaluate("pending()") == 1, (count(), held, told())
+    box = t.locator("#maPress").bounding_box(); t.mouse.move(box["x"] + 20, box["y"] + 20); t.mouse.down(); time.sleep(.9); assert t.locator("#maStage .thing.on").count() == 1; t.mouse.up(); app.until("!run"); assert count() > 3
+    slide("maGrace", 1000); t.keyboard.down("KeyQ"); time.sleep(.7); t.keyboard.up("KeyQ"); app.until("!run"); assert count() == 1; slide("maGrace", 400)   # Se ajusta y se vuelve a probar sin salir.
+    t.keyboard.press("Escape"); assert t.is_visible("#maPut")
+    save(); assert step() == "Ponla en una tecla" and t.inner_text("#maUse") == "Ponerla en Q" and t.is_visible("#maOther")
+    # Va directa a su tecla, y solo mientras se mantiene.
+    t.click("#maUse"); app.until("tab==='teclas'&&pending()===1"); assert t.inner_text("#taNow") == "Hace: Cambio de arma, mientras la mantienes." and t.get_attribute("#taModes [data-value='2']", "aria-checked") == "true"
+    t.click("#taModes [data-value='0']"); assert "va mejor" in t.inner_text("#taRoleNote"); t.click("#taModes [data-value='2']"); save()
+    saved = base64.b64decode(app.device()["SavedActions"][0]); q = t.evaluate("items.find(k=>k.code==='KeyQ').slot"); assert list(saved[q * 4:][:4]) == [9, 2, 2, 0], app.state()
+    app.tab("macros"); app.settled(); assert t.inner_text("#maWhere") == "La usas con: Q." and t.inner_text("#maUse") == "Usarla en otra tecla"
+    # Ya puesta en su tecla, se cuenta lo que manda el teclado de verdad, sin añadir nada.
+    t.click("#maTry"); assert "Ya está en tu teclado" in told()
+    for _ in range(5): t.keyboard.press("KeyQ", delay=10)
+    assert count() == 5 and t.evaluate("run") is None; time.sleep(.8); t.keyboard.press("KeyQ"); assert count() == 1; t.click("#maTry")
+    time.sleep(.6); app.close(); t = app.open(); app.until("macros!==null"); app.settled(); t.evaluate("chooseItem(2)"); assert t.evaluate("readRepeat(shownSteps())") == {"tecla": 20, "espera": 400, "veces": 12} and t.is_visible("#maRate")
+
+    # Un texto con mayúsculas, acentos y símbolos se lee igual que se escribió. Lo que el teclado no puede, se avisa.
+    t.evaluate("chooseItem(3)"); t.click("#maKinds [data-id=texto]"); assert t.evaluate("pending()") == 0
+    for texto in ("gg", "¡Buen juego, señor Ñandú!", "AaBb {x} <y> @#", "a^b ~c"):
+        t.fill("#maText", texto); assert t.evaluate("readText(shownSteps())") == dict(texto=texto, chat=False, enviar=False), (texto, t.evaluate("readText(shownSteps())"))
+        assert t.evaluate("()=>{const d=new Set();for(const [c,p] of shownSteps())if(p)d.add(c);else d.delete(c);return d.size}") == 0
+    t.fill("#maText", "hola 🙂"); assert "no puede escribir" in t.inner_text("#msg") and t.input_value("#maText") == "hola "
+    t.fill("#maText", "a" * 120); assert "No cabe más" in t.inner_text("#msg") and 50 < len(t.input_value("#maText")) < 70
+    t.fill("#maText", "gg"); t.click("#maChat"); assert steps()[0][0] == t.evaluate("chatKey()") and steps()[1][2] == 200 and steps()[-1][0] == 10 and t.evaluate("readText(shownSteps()).chat")
+    t.click("#maSend"); assert steps()[-1][0] == 40; t.fill("#maText", "¡Señor Ñandú!"); t.click("#maTry"); app.settled(); t.click("#maPress"); app.until("heard&&!run", 6)
+    assert t.inner_text("#maStage") == "¡Señor Ñandú!" and t.locator("#maStage .sent").count() == 1, t.inner_text("#maStage")
+    t.click("#maTry"); t.fill("#maText", "gg"); t.click("#maSend"); assert steps()[-1][0] == 10
+    # Cambiar de clase no borra nada hasta que se pone algo nuevo.
+    t.click("#maKinds [data-id=repetir]"); assert t.inner_text("#maKey") == "?" and steps() == [] and t.evaluate("macroNow().pasos.length") == 6
+    t.click("#maKinds [data-id=texto]"); assert t.input_value("#maText") == "gg"; t.click("#maKinds [data-id=pasos]"); assert t.locator("#maSteps button").all_inner_texts() == ["Y", "G", "G"]
+    t.click("#keysDiscard"); app.close()
 
 
 def perfiles(app):
@@ -1153,12 +1338,12 @@ def perfiles(app):
     # Lo que se cambia en el 2 no aparece en el 1, ni al revés.
     app.tab("pulsacion"); assert app.state() == "Teclas guardadas en el perfil 2, Escribir" and note("KeyW") == "0,45"
     t.click("#list [data-id=escribir]"); t.click("#apply"); assert t.inner_text("#qTitle") == "¿Guardar estas 80 teclas en el perfil 2, Escribir?"
-    t.click("#question .primary"); app.settled(); app.tab("teclas"); pick("CapsLock"); t.select_option("#taKey", "41"); save()
+    t.click("#question .primary"); app.settled(); app.tab("teclas"); pick("CapsLock"); t.click("#list [data-id=\'0,0,41,0\']"); save()
     second = keys_of(2), duties(2); assert keys_of(1) == before["SavedKeys"] != second[0] and duties(1) == before["SavedActions"][0] != second[1], app.state()
     assert app.files("Respaldos") == ["acciones-perfil-2.json", "teclas-perfil-2.json"]
     use(1); app.tab("pulsacion"); assert note("KeyW") == "0,45" and t.is_hidden("#restoreKeys") and app.state() == "Teclas guardadas en el perfil 1, Juego"
     t.click("#list [data-id='1']"); t.click("#kpQuick button:nth-child(1)"); save(); assert note("KeyW") == "0,30" and keys_of(2) == second[0], app.state()
-    app.tab("teclas"); assert note("CapsLock") == ""; pick("KeyJ"); t.select_option("#taKey", "14"); save(); assert duties(2) == second[1] and duties(1) != before["SavedActions"][0]
+    app.tab("teclas"); assert note("CapsLock") == ""; pick("KeyJ"); t.click("#list [data-id=\'0,0,14,0\']"); save(); assert duties(2) == second[1] and duties(1) != before["SavedActions"][0]
     first = keys_of(1), duties(1)
     use(2); assert note("KeyW") == "1,50"; app.tab("teclas"); assert note("CapsLock") == "Esc" and note("KeyJ") == ""
     assert app.device()["SavedActions"][2:] == before["SavedActions"][2:] and common() == shared
@@ -1326,8 +1511,13 @@ def pintar(app):
         app.tab(name); assert len(t.inner_text("#what")) > 40, name
         if name == "teclas":                            # Sin tecla elegida se ven las ideas.
             app.until("keys!==null"); app.settled(); t.click(".key[data-code=KeyG]")
-        for i in range(t.locator(f".deck[data-tab={name}] .why").count()):
-            t.locator(f".deck[data-tab={name}] .why").nth(i).click()
+        kinds = ["", "repetir", "texto", "pasos"] if name == "macros" else [""]                     # Cada clase de macro tiene las suyas.
+        if name == "macros": app.until("macros!==null"); app.settled(); t.evaluate("chooseItem(2)")
+        for kind, why in [(kind, n) for kind in kinds for n in range(t.locator(f".deck[data-tab={name}] .why").count())]:
+            if kind: t.click(f"#maKinds [data-id={kind}]")
+            one = t.locator(f".deck[data-tab={name}] .why").nth(why)
+            if not one.is_visible(): continue
+            one.click(); i = (kind, why)
             assert t.evaluate("(r=>$('why').matches(':popover-open')&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight)($('why').getBoundingClientRect())"), (name, i)
             t.keyboard.press("Escape"); assert not t.evaluate("$('why').matches(':popover-open')")
     app.close()
@@ -1658,11 +1848,11 @@ def seguridad(app):
                      ("teclas.ajustar", keys("14", 90, 90, 0, 0, 0, 0, 60, 300)), ("teclas.asignar", keys("59", *esc, *nothing, 0, 0))]:   # Fuera de límites, media pareja de SnapKey y la tecla Fn.
         assert t.evaluate("([op,d])=>call('teclas.consultar').then(()=>call(op,d))", [op, data])["problema"]
     # Con lo de Fn ya leído: la tecla Fn, y acciones que la aplicación no ofrece o que solo valen en la suya.
-    for op, data in [("teclas.fn", keys("59", *esc)), ("teclas.fn", keys("14", 1, 0, 1, 0)), ("teclas.fn", keys("14", 10, 2, 0, 0)),
+    for op, data in [("teclas.fn", keys("59", *esc)), ("teclas.fn", keys("14", 1, 0, 1, 0)), ("teclas.fn", keys("14", 1, 0, 246, 5)), ("teclas.fn", keys("14", 1, 1, 240, 0)), ("teclas.fn", keys("14", 10, 2, 0, 0)),
                      ("teclas.fn", keys("14", 9, 0, 8, 0)), ("teclas.fn", keys("14", 9, 3, 0, 0)), ("teclas.fn", keys("14", 2, 131, 0, 0)),
                      ("teclas.asignar", keys("14", 2, 130, 0, 0, *nothing, 0, 0)), ("teclas.asignar", keys("14", *esc, 2, 129, 0, 0, 3, 500))]:
         assert t.evaluate("([op,d])=>call('teclas.consultar').then(()=>call(op,d)).then(r=>r.problema??'aceptada',e=>e.message)", [op, data]) != "aceptada", (op, data)
-    for name, clicks in (("macros", "tapMacro(items[20])"), ("perfiles", "$('peRate').value='1000';$('peRate').onchange();$('peRateSave').click();$('list').children[1].click()")):
+    for name, clicks in (("macros", "chooseItem(2);pickKind('pasos');tapMacro(items[20])"), ("perfiles", "$('peRate').value='1000';$('peRate').onchange();$('peRateSave').click();$('list').children[1].click()")):
         app.tab(name); app.settled(); t.evaluate(clicks + ";$('apply').click();$('restoreKeys').click()"); time.sleep(.3)   # Tampoco aquí cuenta.
         assert t.is_enabled("#apply") and t.is_hidden("#question") and app.device()["Writes"] == 0, name
         t.evaluate("$('keysDiscard').click()")
@@ -1679,7 +1869,7 @@ def seguridad(app):
 
 
 # Los más largos primero. Se puede elegir: e2e.py "ruta" disenos seguridad
-GROUPS = [en_vivo_interrumpido, perfiles, perfiles_listos, probar, macros, fn_y_laptop, programas, efectos, en_vivo, musica_y_pantalla, movimiento, pintar,
+GROUPS = [en_vivo_interrumpido, perfiles, perfiles_listos, probar, macros, macros_utiles, degradados, capas, ejemplos, simbolos, fn_y_laptop, programas, efectos, en_vivo, musica_y_pantalla, movimiento, pintar,
           pulsacion, ajustes_y_snapkey, doble_funcion, teclas, animacion_y_minimizar, disenos, interrupciones, ventana, memoria, problemas,
           guardar_y_volver, cambiar_imagen, archivos, dibujo, seguridad]
 GROUPS = [g for g in GROUPS if not sys.argv[2:] or g.__name__ in sys.argv[2:]]

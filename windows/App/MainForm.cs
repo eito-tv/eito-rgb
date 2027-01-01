@@ -9,7 +9,7 @@ sealed class MainForm : Form
 {
     /// <summary>Dominio reservado que nunca existe en Internet. El contenido sale del ejecutable.</summary>
     const string Origin = "https://eito-rgb.invalid";
-    static readonly Color Surface = Color.FromArgb(0x1C, 0x1B, 0x1A);
+    static readonly Color Surface = Color.Black;
 
     readonly Options _options;
     readonly int _showMessage;

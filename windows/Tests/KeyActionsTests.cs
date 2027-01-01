@@ -69,6 +69,22 @@ public sealed class KeyActionsTests : IDisposable
     }
 
     [Fact]
+    public void A_key_can_type_a_symbol_or_be_the_mouse()
+    {
+        // La arroba en español es Alt Gr + Q. También con Fn.
+        _service.QueryKeys();
+        byte[] at = [0, 0xE6, 0x14, 0], click = [1, 0, 0xF0, 0], up = [1, 0, 0xF5, 1], down = [1, 0, 0xF5, 255];
+        var status = _service.ChangeActions(new Dictionary<int, KeyDuty> { [Caps] = new(at), [K] = new(click), [W] = new(down) });
+        Assert.Null(status.Problem);
+        Assert.Equal([at, click, down], new[] { Caps, K, W }.Select(slot => status.Actions!.At(slot).ToArray()));
+        Assert.Null(_service.ChangeFn(new Dictionary<int, byte[]> { [13] = at, [19] = up }).Problem);
+        Assert.Equal(at, Device.Fn[0][(13 * 4)..(14 * 4)]);
+        // Mover el puntero no se ofrece, y un clic no se puede quedar pulsado.
+        foreach (var wrong in new KeyDuty[] { new([1, 0, 0xF6, 5]), new([1, 0, 0xF5, 2]), new([1, 1, 0xF0, 0]), new(click, KeyRole.Latch), new(click, KeyRole.Repeat) })
+            Assert.False(wrong.IsOffered(K), Convert.ToHexString(wrong.Action));
+    }
+
+    [Fact]
     public void An_action_set_by_another_program_comes_back()
     {
         byte[] macro = [9, 0, 3, 0];

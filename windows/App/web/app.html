@@ -7,17 +7,21 @@
 <body class="loading">
 <header>
  <div id="tabs" role="tablist" aria-label="Luces y teclas">
+  <div class="group" role="presentation"><span aria-hidden="true">Luces</span>
   <button role="tab" id="tab-disenos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c0-3 1.5-4.5 3.5-4.5S11 17 11 18.5 9.5 21 7.500 21C6 21 5 20.500 4 20ZM10 14.500 18.500 4.500a1.800 1.800 0 0 1 2.700 2.400L12.500 17"/></svg>Diseños</button>
   <button role="tab" id="tab-efectos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0"/></svg>Efectos</button>
   <button role="tab" id="tab-movimiento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h11M4 12h16M7 16h9M20 8l-3-3M20 8l-3 3"/></svg>Movimiento</button>
   <button role="tab" id="tab-musica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5.500L19 4v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0ZM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0Z"/></svg>Música</button>
   <button role="tab" id="tab-pantalla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3ZM9 20h6M12 16v4"/></svg>Pantalla</button>
   <button role="tab" id="tab-memoria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5ZM8 4v5h7V4M8 20v-6h8v6"/></svg>Memoria</button>
+  </div><div class="group" role="presentation"><span aria-hidden="true">Teclas</span>
   <button role="tab" id="tab-pulsacion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 15h10M12 3v8M8.500 8 12 11.500 15.500 8"/></svg>Pulsación</button>
   <button role="tab" id="tab-teclas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM8 9h8v6H8Z"/></svg>Teclas</button>
   <button role="tab" id="tab-macros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M4 12h5M4 18h9M17 9.500l3 2.500-3 2.500M13 12h7"/></svg>Macros</button>
   <button role="tab" id="tab-perfiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 8.500 12 13 3 8.500ZM3 12.500 12 17l9-4.500M3 16.500 12 21l9-4.500"/></svg>Perfiles</button>
+  </div><div class="group" role="presentation"><span aria-hidden="true">Revisar</span>
   <button role="tab" id="tab-probar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500 9 17.500 20 6.500"/></svg>Probar</button>
+  </div>
  </div>
  <span class="grow"></span>
  <button class="quiet" id="help">Ayuda</button>
@@ -25,6 +29,11 @@
 
 <aside>
  <h1 aria-label="EITO RGB"><canvas id="logo" width="42" height="14" aria-hidden="true"></canvas></h1>
+ <div id="search" role="search">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15.500 15.500 20 20"/></svg>
+  <input type="text" id="find" role="combobox" aria-expanded="false" aria-controls="found" aria-label="Qué quieres hacer" placeholder="¿Qué quieres hacer?" maxlength="40" autocomplete="off" spellcheck="false">
+  <div id="found" class="list" role="listbox" aria-label="Resultados" hidden></div>
+ </div>
  <p id="what"></p>
  <nav aria-label="Diseños" data-tab="disenos">
   <div class="navhead"><h2>Tus diseños</h2><button class="quiet" id="new" title="Crear un diseño tuyo">Nuevo</button></div>
@@ -81,7 +90,7 @@
  <div class="decks">
  <div class="deck" data-tab="disenos">
   <section>
-   <h3 data-why="pintar">Pintar teclas</h3>
+   <div class="row spread"><h3 data-why="pintar">Pintar teclas</h3><label class="switch"><input id="paintOn" class="layer" type="checkbox"> Activo</label></div>
    <div class="row" role="radiogroup" aria-label="Herramienta"><button role="radio" class="chip plain" id="toolBrush">Pincel</button><button role="radio" class="chip plain" id="toolEraser">Borrador</button></div>
    <div class="row" role="radiogroup" aria-label="Un color o dos mezclados">
     <button role="radio" class="chip" id="paintSolid">Un color</button><button role="radio" class="chip" id="paintBlend">Degradado</button>
@@ -91,7 +100,7 @@
    <div class="row"><button class="quiet start" id="clear">Quitar todo lo pintado</button><button id="wasd" hidden>WASD</button></div>
   </section>
   <section>
-   <div class="row spread"><h3 data-why="nombre">Tu nombre en luces</h3><label class="switch"><input id="sigEnabled" type="checkbox"> Activo</label></div>
+   <div class="row spread"><h3 data-why="nombre">Tu nombre en luces</h3><label class="switch"><input id="sigEnabled" class="layer" type="checkbox"> Activo</label></div>
    <div class="row" id="order" aria-label="Colores en orden de animación"></div>
    <div class="row">
     <select id="sigMode" aria-label="Cómo se enciende tu nombre"><option value="write">Se escribe</option><option value="trail">Cometa</option><option value="ping">Ida y vuelta</option><option value="beat">Latido</option><option value="steady">Siempre encendido</option></select>
@@ -101,13 +110,18 @@
    <div class="row"><button id="editOrder" aria-pressed="false">Cambiar letras</button><button class="quiet" id="eito">Usar EITO</button></div>
   </section>
   <section>
-   <h3 data-why="fondo">Fondo</h3>
+   <div class="row spread"><h3 data-why="fondo">Fondo</h3><label class="switch"><input id="bgOn" class="layer" type="checkbox"> Activo</label></div>
    <div class="row tight">
-    <select id="effect" aria-label="Fondo"><option value="rainbow">Arcoíris</option><option value="rings">Ondas desde el centro</option><option value="spiral">Remolino</option><option value="aurora">Aurora</option><option value="two">Dos colores</option><option value="pulse">Respiración</option><option value="solid">Un solo color</option></select>
+    <select id="effect" aria-label="Fondo"><option value="mix">Degradado</option><option value="rainbow">Arcoíris</option><option value="rings">Ondas desde el centro</option><option value="spiral">Remolino</option><option value="aurora">Aurora</option><option value="two">Dos colores</option><option value="pulse">Respiración</option><option value="solid">Un solo color</option></select>
+    <select id="bgShape" aria-label="Forma del degradado"></select><button id="bgFlip" title="Darle la vuelta" aria-label="Darle la vuelta al degradado">⇄</button>
     <select id="dir" aria-label="Dirección"><option value="right">Derecha</option><option value="left">Izquierda</option></select>
-    <input id="first" type="color" aria-label="Primer color del fondo"><input id="second" type="color" aria-label="Segundo color del fondo">
    </div>
-   <label class="slider wide"><span>Cada vuelta</span><input id="period" type="range" min="2" max="20"><output id="seconds"></output></label>
+   <div class="row tight">
+    <span class="colors" id="bgColors"></span><input id="first" type="color" aria-label="Primer color del fondo"><input id="second" type="color" aria-label="Segundo color del fondo">
+    <span class="grow"></span><button id="bgReady" aria-haspopup="true" title="Mezclas listas">Mezclas</button>
+   </div>
+   <label class="slider wide" id="bgPeriodRow"><span>Cada vuelta</span><input id="period" type="range" min="2" max="20"><output id="seconds"></output></label>
+   <label class="slider wide" id="bgTimesRow"><span>Se repite</span><input id="bgTimes" type="range" min="1" max="4"><output id="bgTimesText"></output></label>
    <label class="slider wide"><span>Brillo del fondo</span><input id="bgLevel" type="range" min="0" max="100"><output id="bgPct"></output></label>
    <label class="slider wide"><span>Brillo de todo</span><input id="level" type="range" min="0" max="100"><output id="pct"></output></label>
   </section>
@@ -119,16 +133,21 @@
    <div class="row" role="radiogroup" aria-label="Color del efecto">
     <button role="radio" class="chip" id="fxRainbow" style="--chip:linear-gradient(90deg,#fa2323,#fafa23,#23fa23,#23fafa,#2323fa,#fa23fa)">Arcoíris</button>
     <button role="radio" class="chip" id="fxSingle">Un color</button>
+    <button role="radio" class="chip" id="fxMixed">Degradado</button>
     <input id="fxColor" type="color" aria-label="Color del efecto">
    </div>
    <div class="row dots" id="fxDots"></div>
-   <button class="quiet start" id="fxMore">Ver Aurora, Atardecer y otras mezclas</button>
+   <div class="colors" id="fxColors" hidden></div>
+   <div class="mixes" id="fxMixes" role="group" aria-label="Degradados"></div>
   </section>
   <section>
-   <h3 data-why="fxMove">Movimiento y brillo</h3>
+   <h3 data-why="fxMove" id="fxMoveTitle">Movimiento y brillo</h3>
    <label class="slider wide" id="fxOptionRow"><span>Dirección</span><select id="fxOption"></select></label>
-   <label class="slider wide"><span>Velocidad</span><input id="fxSpeed" type="range" min="0" max="4"><output id="fxSpeedText"></output></label>
+   <label class="slider wide" id="fxShapeRow" hidden><span>Forma</span><select id="fxShape"></select></label>
+   <label class="slider wide" id="fxTimesRow" hidden><span>Se repite</span><input id="fxTimes" type="range" min="1" max="4"><output id="fxTimesText"></output></label>
+   <label class="slider wide" id="fxSpeedRow"><span>Velocidad</span><input id="fxSpeed" type="range" min="0" max="4"><output id="fxSpeedText"></output></label>
    <label class="slider wide"><span>Brillo</span><input id="fxLevel" type="range" min="0" max="4"><output id="fxLevelText"></output></label>
+   <div class="row" id="fxStillRow" hidden><label class="switch"><input id="fxBack" type="checkbox"> Al revés</label><span class="grow"></span><button id="fxMove">Que se mueva</button><button id="fxEdit">Retocarlo en Diseños</button></div>
   </section>
  </div>
 
@@ -138,8 +157,7 @@
    <div class="row tight" role="radiogroup" aria-label="Color del movimiento">
     <button role="radio" class="chip" id="moRainbow" style="--chip:linear-gradient(90deg,#fa2323,#fafa23,#23fa23,#23fafa,#2323fa,#fa23fa)">Arcoíris</button>
     <button role="radio" class="chip" id="moOwn"></button>
-    <span id="moColors"></span>
-    <button class="quiet" id="moLess" title="Quitar el último color" aria-label="Quitar el último color">−</button><button class="quiet" id="moMore" title="Añadir un color" aria-label="Añadir un color">+</button>
+    <span class="colors" id="moColors"></span>
    </div>
    <div class="row dots" id="moDots"></div>
    <div class="mixes"><div id="moMixes" role="group" aria-label="Mezclas de colores"></div><button class="quiet" id="moDesign">Los de mi diseño</button></div>
@@ -205,14 +223,19 @@
   </section>
   <section>
    <div class="row spread"><h3 data-why="rapid">Rapid Trigger</h3><label class="switch"><input id="kpRapid" type="checkbox"> Activo</label></div>
-   <p class="small" id="kpRapidSay"></p>
-   <div class="row" role="radiogroup" aria-label="Máximo, medio o suave" id="kpRapidQuick"></div>
+   <div class="beside example">
+    <div aria-hidden="true"><svg id="rtDraw" class="sideways" viewBox="0 0 112 86"></svg><p class="told"></p></div>
+    <div><p class="small" id="kpRapidSay"></p><div class="row" role="radiogroup" aria-label="Máximo, medio o suave" id="kpRapidQuick"></div></div>
+   </div>
    <label class="slider wide"><span>Basta mover</span><input id="kpDown" type="range" min="2" max="400" step="2"><output id="kpDownText"></output></label>
   </section>
   <section>
    <h3 data-why="snap">SnapKey</h3>
-   <p class="small">Al pulsar una, la otra se suelta sola. Cambias de lado al instante.</p>
-   <div class="row" role="group" aria-label="Parejas de SnapKey"><span class="row" id="snapPairs"></span><button id="snapJoin">Unir las 2 elegidas</button></div>
+   <div class="beside example">
+    <div aria-hidden="true"><svg id="snDraw" class="sideways" viewBox="0 0 112 86"></svg><p class="told"></p></div>
+    <div><p class="small">Al pulsar una, la otra se suelta sola, aunque no la sueltes tú.</p>
+    <div class="row" role="group" aria-label="Parejas de SnapKey"><span class="row" id="snapPairs"></span><button id="snapJoin">Unir las 2 elegidas</button></div></div>
+   </div>
    <p class="small" id="snapNote"></p>
   </section>
  </div>
@@ -221,50 +244,77 @@
   <section id="taEmpty">
    <h3 id="taFirst"></h3>
    <p class="small" id="taThen"></p>
-   <div id="taIdeas"><p>O empieza con una idea:</p></div>
+   <div id="taIdeas"><button id="taPrinted" data-fn="1">Que Fn escriba lo que traen dibujado tus teclas</button></div>
   </section>
   <section class="needsKey" hidden>
    <h3 id="taName" data-why="taName"></h3>
-   <div id="taShow" class="swap" aria-hidden="true"></div>
+   <div aria-hidden="true"><div id="taShow" class="swap"></div><p class="told"></p></div>
    <p id="taNow"></p>
    <div class="row"><button id="taReset">Volver a lo de siempre</button><button id="taDrop" class="quiet" hidden>Quitar programa</button></div>
   </section>
   <section class="needsKey" hidden>
    <h3 data-why="papel">Cómo funciona</h3>
-   <select id="taRole" aria-label="Cómo funciona la tecla"><option value="0">Normal</option><option value="3">Dos cosas: tocar y mantener</option><option value="4">Se queda pulsada hasta otro toque</option><option value="5">Se repite sola hasta otro toque</option></select>
-   <select id="taMacro" hidden aria-label="Cuándo se repite la macro"><option value="0">Las veces que elegiste</option><option value="1">Hasta volver a pulsarla</option><option value="2">Mientras la mantienes</option></select>
+   <div id="taModes" class="options" role="radiogroup" aria-label="Cómo funciona la tecla"></div>
    <div class="row" id="taHalves" role="radiogroup" aria-label="Qué función cambias"><button class="chip plain" role="radio" id="taTap"></button><button class="chip plain" role="radio" id="taHeld"></button></div>
    <label class="slider wide" id="taHoldRow"><span title="Cuánto hay que sostenerla para que cuente como mantenida">A partir de</span><input id="taHold" type="range" min="100" max="1000" step="10"><output id="taHoldText"></output></label>
    <p class="small" id="taRoleNote"></p>
   </section>
   <section class="needsKey" hidden>
-   <h3 data-why="combo">Que sea otra tecla</h3>
-   <div class="row"><select id="taKey" aria-label="Tecla"></select><button id="taCatch" aria-pressed="false">Elegir pulsándola</button></div>
-   <div class="row" role="group" aria-label="Junto con">
-    <span class="small">Junto con</span>
-    <label class="switch"><input id="taCtrl" type="checkbox"> Ctrl</label><label class="switch"><input id="taShift" type="checkbox"> Shift</label>
-    <label class="switch"><input id="taAlt" type="checkbox"> Alt</label><label class="switch"><input id="taWin" type="checkbox"> Win</label>
+   <h3 data-why="combo">Súmale otra tecla</h3>
+   <div class="toggles" role="group" aria-label="Junto con">
+    <label><input id="taCtrl" type="checkbox">Ctrl</label><label><input id="taShift" type="checkbox">Shift</label><label><input id="taAlt" type="checkbox">Alt</label><label><input id="taWin" type="checkbox">Win</label>
    </div>
+   <div class="row"><button id="taCatch" aria-pressed="false">Elegir pulsándola</button></div>
+   <p class="small" id="taTyping"></p>
   </section>
  </div>
 
  <div class="deck even" data-tab="macros">
   <section>
-   <h3 data-why="grabar">Graba las teclas</h3>
-   <div class="row"><button id="maRecord" aria-pressed="false">Grabar</button><select id="maAdd" aria-label="Añadir un clic o una pausa"></select></div>
+   <div class="row spread"><h3 data-why="clase">¿Qué quieres que haga?</h3><button class="quiet" id="maClear">Vaciar</button></div>
+   <div id="maKinds" class="options one" role="radiogroup" aria-label="Qué hace la macro"></div>
    <label class="slider wide field"><span>Nombre</span><input type="text" id="maName" maxlength="24" autocomplete="off" spellcheck="false"></label>
-   <p class="small" id="maTip">O toca las teclas del dibujo.</p>
+  </section>
+  <section id="maBody">
+   <div id="maStart"><h3>Empieza por aquí</h3><p id="maStartText"></p><div id="maReady" class="options one"></div></div>
+   <div data-kind="repetir" hidden>
+    <h3 data-why="repite">La tecla que se repite</h3>
+    <div class="row tight"><kbd class="new" id="maKey"></kbd><span class="small" id="maKeyText"></span><select id="maClick" aria-label="Repetir un clic"></select></div>
+    <label class="slider wide"><span>Antes de repetir</span><input id="maGrace" type="range" min="0" max="1000" step="50"><output id="maGraceText"></output></label>
+    <label class="slider wide"><span>Rapidez</span><input id="maRate" type="range" min="2" max="20"><output id="maRateText"></output></label>
+    <p class="small">La espera evita repeticiones sin querer si tardas un poco en soltar.</p>
+   </div>
+   <div data-kind="texto" hidden>
+    <h3 data-why="texto">Lo que escribe</h3>
+    <input type="text" id="maText" maxlength="125" aria-label="Texto" placeholder="Por ejemplo: gg, buen juego" autocomplete="off" spellcheck="false">
+    <label class="switch"><input id="maChat" type="checkbox"> Abrir antes el chat del juego, con la Y</label>
+    <label class="switch"><input id="maSend" type="checkbox"> Enviarlo al final, con Enter</label>
+    <progress id="maRoom" value="0" aria-label="Espacio usado"></progress>
+   </div>
+   <div data-kind="pasos" hidden>
+    <h3 data-why="pasos">Los pasos, en orden</h3>
+    <div class="row tight"><button id="maRecord" aria-pressed="false">Grabar</button><select id="maAdd" aria-label="Añadir un clic"></select><button class="quiet" id="maEven" title="Deja la misma espera corta entre todos los pasos">Sin pausas</button></div>
+    <div id="maSteps" role="group" aria-label="Pasos de la macro. Pulsa uno para cambiarlo."></div>
+    <p class="small" id="maEmpty"></p>
+    <div id="maTools" hidden>
+     <div class="row tight"><button id="maLeft" aria-label="Mover antes" title="Mover antes">←</button><button id="maRight" aria-label="Mover después" title="Mover después">→</button><button id="maTwice">Duplicar</button><button id="maCut">Quitar</button></div>
+     <label class="slider wide"><span>Espera después</span><input id="maWait" type="range" min="5" max="2000" step="5"><output id="maWaitText"></output></label>
+    </div>
+   </div>
   </section>
   <section>
-   <div class="row spread"><h3 data-why="pasos">Así queda</h3><button class="quiet" id="maClear">Vaciar</button></div>
-   <div id="maSteps" role="group" aria-label="Pasos de la macro. Pulsa uno para quitarlo."></div>
-   <p class="small" id="maEmpty"></p>
-  </section>
-  <section>
-   <h3 data-why="repetir">Cómo se usa</h3>
-   <label class="slider wide"><span>Se repite</span><input id="maTimes" type="range" min="1" max="50"><output id="maTimesText"></output></label>
-   <label class="slider wide"><span>Entre teclas</span><input id="maPause" type="range" min="5" max="500" step="5"><output id="maPauseText"></output></label>
-   <div class="row"><button id="maUse">Ponerla en una tecla</button><span class="small" id="maWhere"></span></div>
+   <h3 data-why="usar" id="maLast">Ponla en una tecla</h3>
+   <div class="row tight"><div id="maLine" aria-hidden="true"></div><button id="maTry">Probarla</button></div>
+   <div id="maPut">
+    <p class="small" id="maLineText"></p>
+    <label class="slider wide" id="maTimesRow"><span>Se hace</span><input id="maTimes" type="range" min="1" max="50"><output id="maTimesText"></output></label>
+    <div class="row"><button id="maUse">Ponerla en una tecla</button><button class="quiet" id="maOther">En otra tecla</button></div>
+    <p class="small" id="maWhere"></p>
+   </div>
+   <div id="maTrial" hidden>
+    <div class="row tight"><button id="maPress" class="bigkey"></button><div id="maStage" aria-hidden="true"></div></div>
+    <p id="maTold" role="status"></p>
+   </div>
   </section>
  </div>
 
@@ -361,13 +411,13 @@
 
 <dialog id="about" aria-labelledby="aboutTitle"><form method="dialog">
  <h2 id="aboutTitle">Cómo funciona EITO RGB</h2>
- <p>En cada apartado, el botón ? te explica para qué sirve, con un consejo.</p>
+ <p>¿No sabes dónde está algo? Escríbelo en <b>¿Qué quieres hacer?</b>, a la izquierda: arroba, linterna, aurora… En cada apartado, el botón ? te explica para qué sirve.</p>
  <p><b>Diseños.</b> Pintas cada tecla y queda como una foto. En el teclado no se mueve.</p>
  <p><b>Efectos.</b> Vienen en tu teclado. Siguen aunque cierres la app.</p>
  <p><b>Movimiento, Música y Pantalla.</b> Funcionan con la app abierta o minimizada. Al cerrarla vuelve la luz de antes. Los que siguen lo que tecleas solo miran qué tecla del R82 HE pulsas mientras están puestos: no guardan ni envían nada.</p>
  <p><b>Pulsación.</b> Cuánto hay que hundir cada tecla, Rapid Trigger y SnapKey. ¿No sabes por dónde empezar? Usa un ajuste listo.</p>
- <p><b>Teclas.</b> Cambia lo que hace cada tecla, sola o con Fn: otra letra, el volumen, abrir un programa, apagar la laptop o nada.</p>
- <p><b>Macros.</b> Varias teclas seguidas con una sola. No grabes contraseñas.</p>
+ <p><b>Teclas.</b> Cambia lo que hace cada tecla, sola o con Fn: un símbolo como @, otra letra, el volumen, abrir un programa o nada.</p>
+ <p><b>Macros.</b> Una tecla que se repite mientras la mantienes, que escribe un texto o que pulsa varias seguidas. No guardes contraseñas.</p>
  <p><b>Perfiles.</b> Cuatro configuraciones distintas: una para jugar, otra para programar. Cambias con un clic.</p>
  <p><b>Probar.</b> Mira si todas las teclas responden, qué tan rápido eres y con qué perfil te equivocas menos. Solo escucha mientras la ves y no guarda lo que escribes.</p>
  <p><b>Volver atrás.</b> La app guarda cómo estaba todo antes del primer cambio. Usa los botones Volver cuando quieras.</p>
@@ -391,6 +441,7 @@
  <label class="slider wide"><span title="Lo que se ignora al llegar al fondo.">No contar al fondo</span><input id="kpBottom" type="range" min="0" max="200" step="2"><output id="kpBottomText"></output></label>
  <p class="small">Si todo te funciona bien, déjalo como está.</p>
 </div>
+<div id="bgPick" popover role="group" aria-label="Mezclas listas"><h3>Mezclas listas</h3><div class="mixes" id="bgMixes"></div><p class="small">Elige una y cambia sus colores o su forma después.</p></div>
 <div id="why" popover role="note"><b></b><p></p><p class="tip"></p></div>
 <script src="puente.js"></script>
 <script src="mapa.js"></script>
@@ -405,10 +456,16 @@
 <script src="vistas.js"></script>
 <script src="movimiento.js"></script>
 <script src="pulsacion.js"></script>
+<script src="ejemplos.js"></script>
+<script src="simbolos.js"></script>
+<script src="funciones.js"></script>
 <script src="programas.js"></script>
+<script src="recetas.js"></script>
 <script src="macros.js"></script>
+<script src="ensayo.js"></script>
 <script src="perfiles.js"></script>
 <script src="probar.js"></script>
+<script src="buscar.js"></script>
 <script src="pintar.js"></script>
 <script src="teclado.js"></script>
 </html>

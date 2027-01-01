@@ -49,8 +49,9 @@ const motionStyles=[
 const skies=[
   ['Aurora','aurora','Aurora','Verde, celeste y violeta, como luces en el cielo.',5],['Anochecer','aurora','Anochecer','Azul que se vuelve violeta y rosa.',5],['Atardecer','mezcla','Atardecer','Amarillo, naranja y rosa que se mezclan.',4],
   ['Mar','aurora','Mar','Azules y turquesas que van y vienen.',4],['Lava','brasas','Fuego','Rojo y naranja que tiemblan como brasas.',4],['Bosque','aurora','Verdes','Todos los tonos de verde.',4],
-  ['Aurora al teclear','viento','Aurora','La aurora corre y brilla más cuanto más tecleas.',5]
-].map(([name,estilo,mix,text,velocidad],n)=>({id:'s'+n,name,text,set:{estilo,arcoiris:false,colores:mixes.find(m=>m[0]===mix)[1],velocidad}}));
+  ['Aurora al teclear','viento','Aurora','La aurora corre y brilla más cuanto más tecleas.',5],['Galaxia','aurora','Galaxia','Azul, violeta y rosa, como una nebulosa.',3],
+  ['Tropical','mezcla','Tropical','Rosa, amarillo y turquesa que se mezclan.',4],['Algodón','respirar','Algodón','Rosa, lila y celeste que suben y bajan.',4]
+].map(([name,estilo,mix,text,velocidad],n)=>({id:'s'+n,name,text,set:{estilo,arcoiris:false,colores:mixOf(mix),velocidad}}));
 const skyNow=()=>skies.find(s=>Object.entries(s.set).every(([k,v])=>String(prefs.movimiento[k])===String(v)));
 const motionOf=id=>motionStyles.find(s=>s.id===id),motionNow=()=>motionOf(prefs.movimiento.estilo);
 let motionLooks=new Map(),looksRun=0;
@@ -97,10 +98,9 @@ function showMovement(){
   $('moRainbow').setAttribute('aria-checked',m.arcoiris);$('moOwn').setAttribute('aria-checked',own);
   $('moOwn').textContent=figure?'Un color':'Tus colores';
   $('moOwn').style.setProperty('--chip',used===1?m.colores[0]:gradient(m.colores));
-  [...$('moColors').children].forEach((input,i)=>{input.hidden=i>=used;if(i<used)input.value=m.colores[i]});
-  show('moMore',!figure);show('moLess',!figure);$('moMore').disabled=m.colores.length>3;$('moLess').disabled=m.colores.length<2;
+  showMoveColors(m.colores.slice(0,used),1,!figure);show('moDots',figure);
   for(const dot of $('moDots').children){
-    dot.hidden=!figure;dot.setAttribute('aria-pressed',own&&dot.title===m.colores[0]);
+    dot.setAttribute('aria-pressed',own&&dot.title===m.colores[0]);
   }
   markMixes('moMixes',own&&!figure?m.colores:null);
   show('moDesign',!figure);
@@ -111,13 +111,8 @@ function showMovement(){
 const recolor=(colors,looks=true)=>{prefs.movimiento.arcoiris=!colors;if(colors)prefs.movimiento.colores=colors;changed();if(looks)loadLooks()};
 $('moRainbow').onclick=()=>recolor(null);
 $('moOwn').onclick=()=>recolor(prefs.movimiento.colores);
-for(let i=0;i<4;i++){
-  const input=document.createElement('input');input.type='color';input.setAttribute('aria-label','Color '+(i+1));
-  input.oninput=()=>recolor(prefs.movimiento.colores.with(i,input.value),false);input.onchange=loadLooks;
-  $('moColors').append(input);
-}
-$('moMore').onclick=()=>recolor([...prefs.movimiento.colores,['#ff182e','#ffcb47','#00d5ff','#915aff','#47f694'].find(c=>!prefs.movimiento.colores.includes(c))]);
-$('moLess').onclick=()=>recolor(prefs.movimiento.colores.slice(0,-1));
+// Una figura solo enseña el primero: los demás siguen ahí para cuando vuelvas a uno que los use.
+const showMoveColors=colorRow('mo',(colors,done)=>recolor(motionNow().figure?[...colors,...prefs.movimiento.colores.slice(1)]:colors,done));
 for(const name of oneColor){
   const b=document.createElement('button');b.className='dot';b.title=name;b.setAttribute('aria-label','Color '+name);b.style.setProperty('--color',name);
   b.onclick=()=>recolor([name,...prefs.movimiento.colores.slice(1)]);
@@ -129,10 +124,14 @@ fillMixes('moMixes',colors=>{
   if(figure){prefs.movimiento.estilo=typing?'viento':'aurora';say('Las figuras solo admiten arcoíris o un color. Te puse «'+motionNow().name+'», que sí usa varios.')}
   recolor(colors);
 });
+// Lleva unos colores a Movimiento, con un estilo que los enseña todos.
+function moveColors(colors,message,estilo='aurora'){
+  openTab('movimiento');prefs.movimiento.estilo=estilo;recolor([...colors]);say(message);
+}
 // Los colores que más se ven en el diseño abierto: primero los de las teclas pintadas y la firma, después el fondo.
 $('moDesign').onclick=()=>{
-  const {fixed,signature,effect,first,second}=design,count=new Map();
-  for(const c of [...Object.values(fixed),...(signature.enabled?signature.colors:[]),...(['rainbow','rings','spiral'].includes(effect)?[]:effect==='two'?[first,second]:[first])])
+  const {fixed,signature,effect,first,second,mix}=design,count=new Map();
+  for(const c of [...(design.paint?Object.values(fixed):[]),...(signature.enabled?signature.colors:[]),...(!design.backdrop||['rainbow','rings','spiral'].includes(effect)?[]:effect==='mix'?mix.colors:effect==='two'?[first,second]:[first])])
     if(color(c)&&Math.max(...rgb(c))>24)count.set(c.toLowerCase(),(count.get(c.toLowerCase())??0)+1);
   const found=[...count].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([c])=>c);
   if(!found.length){say('Ese diseño no tiene colores propios. Pinta alguna tecla en Diseños.');return}

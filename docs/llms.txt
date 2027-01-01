@@ -4,6 +4,9 @@
 > Free, open source (MIT) Windows 11 software for the wired Attack Shark R82 HE keyboard. A GearHub (qmk.top) alternative for that model. Not official. The interface is in Spanish.
 
 - Solo escribe en USB 3151:502D, ID 2844, firmware V0507. Con otros teclados no envía nada.
+- Cada tecla, sola o con Fn, puede escribir cualquier símbolo del idioma de Windows (por ejemplo @ con Fn + 2), hacer un clic, un atajo o abrir un programa.
+- Las macros pueden repetir una tecla mientras se mantiene, escribir un texto o hacer varias teclas grabadas. Se prueban en la ventana antes de guardarlas. Algunos juegos las castigan.
+- Los 18 efectos propios del teclado solo admiten arcoíris o un color. La app añade 16 degradados, que el teclado guarda quietos como foto, y mezclas de color en movimiento mientras está abierta.
 - Es una beta. Macros, Fn, perfiles, frecuencia, SnapKey, Movimiento y Pantalla aún no se han comprobado en un teclado real.
 
 ## Enlaces

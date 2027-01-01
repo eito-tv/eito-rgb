@@ -109,7 +109,7 @@ function refreshTry(){
 }
 
 // Los tiempos son los que anota Windows en el aviso de cada tecla, no los del dibujo.
-const listening=()=>tab==='probar'&&!document.querySelector('dialog[open],:popover-open')&&!document.body.classList.contains('loading');
+const listening=()=>tab==='probar'&&!document.querySelector('dialog[open],:popover-open')&&document.activeElement!==$('find')&&!document.body.classList.contains('loading');
 const oneTouch=18; // Milisegundos. Ningún dedo suelta y vuelve a pulsar tan rápido.
 addEventListener('keydown',e=>{
   if(!listening()||e.altKey&&e.code==='F4')return;

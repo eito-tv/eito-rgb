@@ -10,7 +10,8 @@ function brushColor(k,list){
   const from=Math.min(...list.map(middle)),to=Math.max(...list.map(middle));
   return blend([$('paint').value,$('paint2').value],to>from?(middle(k)-from)/(to-from):0);
 }
-const put1=(k,list)=>{if(tool.erase)delete design.fixed[k.code];else design.fixed[k.code]=brushColor(k,list)};
+// Pintar vuelve a encender lo pintado, si estaba apagado.
+const put1=(k,list)=>{if(tool.erase)delete design.fixed[k.code];else{design.paint=true;design.fixed[k.code]=brushColor(k,list)}};
 function paintZone([name,test]){
   const list=items.filter(test);
   change(()=>list.forEach(k=>put1(k,list)),tool.erase?name+': vuelve el fondo.':name+': color puesto.');
@@ -38,9 +39,9 @@ board.addEventListener('click',e=>{
   const k=keyAt(e);if(!k||!painting())return;
   e.stopPropagation();
   if(strokeDone)return;
-  const name=keyName(k),before=design.fixed[k.code],next=brushColor(k,items),free=tool.erase||before===next;
+  const name=keyName(k),before=paintOf(design,k.code),next=brushColor(k,items),free=tool.erase||before===next;
   if(free&&!before){say(name+' ya tiene el fondo.');return}
-  change(()=>{if(free)delete design.fixed[k.code];else design.fixed[k.code]=next},free?name+': vuelve el fondo.':name+': color puesto.');
+  change(()=>{if(free)delete design.fixed[k.code];else{design.paint=true;design.fixed[k.code]=next}},free?name+': vuelve el fondo.':name+': color puesto.');
 },true);
 board.addEventListener('contextmenu',e=>{
   e.preventDefault();const k=keyAt(e);if(!k||!painting())return;
@@ -64,7 +65,8 @@ $('palette').addEventListener('click',()=>{tool.erase=false;showTools()});
 $('surprise').onclick=()=>{
   const pick=list=>list[Math.floor(Math.random()*list.length)],vivid=()=>rainbow[Math.floor(Math.random()*360)];
   change(()=>{
-    design.effect=pick(['rainbow','rings','spiral','aurora','two','two','aurora']);design.direction=pick(['left','right']);
+    design.effect=pick(['rainbow','rings','spiral','aurora','two','mix','mix','mix','mix','mix']);design.direction=pick(['left','right']);
+    design.mix={colors:[...pick(mixes)[1]],shape:pick(Object.keys(shapes)),times:pick([1,1,1,2])};design.paint=design.backdrop=true;
     design.first=vivid();design.second=vivid();design.background=pick([45,55,65,80]);design.brightness=100;
     const s=design.signature,colors=palettes[pick(Object.keys(palettes))];s.colors=s.keys.map((_,i)=>colors[i%4]);s.enabled=true;
     for(const k of items)if(design.fixed[k.code]&&!['KeyW','KeyA','KeyS','KeyD'].includes(k.code))delete design.fixed[k.code];
@@ -88,6 +90,42 @@ function showMotion(){
   $('editOrder').textContent=editingOrder?'Listo':'Cambiar letras';
 }
 document.addEventListener('designchange',showMotion);
+
+// Las tres capas de un diseño: lo pintado, el nombre y el fondo. Apagar una no borra nada.
+const layers={
+  paint:['paintOn','Lo pintado se ve otra vez.','Lo pintado ya no se ve. Actívalo cuando quieras: no se borró nada.'],
+  backdrop:['bgOn','El fondo se ve otra vez.','Sin fondo: las teclas que no pintaste quedan apagadas.']
+};
+for(const [layer,[id,on,off]] of Object.entries(layers))$(id).onchange=()=>change(()=>{design[layer]=$(id).checked},$(id).checked?on:off);
+// Tocar el fondo lo enciende. Con las 80 teclas pintadas no se vería, así que lo pintado se aparta, sin borrarse.
+function uncover(){
+  const covered=isStill(design);design.backdrop=true;if(covered)design.paint=false;
+  return covered?'Aparté lo pintado para que se vea el fondo. Para traerlo de vuelta, marca Activo en Pintar teclas.':'';
+}
+$('bgOn').closest('section').addEventListener('input',e=>{ // El brillo de todo no es del fondo.
+  if((!design.backdrop||isStill(design))&&!['bgOn','level'].includes(e.target.id))refresh(uncover());
+});
+let recoloring=false; // Arrastrar un color es un solo paso de Deshacer.
+function setMix(part,done=true,message='',direction=design.direction){
+  if(!recoloring)remember();
+  recoloring=!done;Object.assign(design,{effect:'mix',direction});Object.assign(design.mix,part);refresh(uncover()||message);
+}
+const showBackColors=colorRow('bg',(colors,done)=>setMix({colors},done));
+fillMixes('bgMixes',colors=>setMix({colors:[...colors]},true,'Degradado puesto en el fondo.'));fillShapes('bgShape');
+$('bgShape').onchange=()=>setMix({shape:$('bgShape').value});
+$('bgFlip').onclick=()=>setMix({},true,'Degradado al revés.',design.direction==='left'?'right':'left');
+$('bgTimes').oninput=()=>setMix({times:Number($('bgTimes').value)},false);
+$('bgTimes').onchange=()=>{recoloring=false};
+$('bgReady').onclick=()=>openNear($('bgPick'),$('bgReady'));
+function showLayers(){
+  const {effect,mix}=design,mixed=effect==='mix';
+  for(const [layer,[id]] of Object.entries(layers))$(id).checked=design[layer];
+  show('bgShape',mixed);show('bgFlip',mixed);show('bgTimesRow',mixed);show('bgPeriodRow',!mixed);
+  $('bgShape').value=mix.shape;$('bgTimes').value=mix.times;$('bgTimesText').textContent=times(mix.times);
+  show('bgColors',mixed);if(mixed)showBackColors(mix.colors,2);
+  markMixes('bgMixes',mixed?mix.colors:null);
+}
+document.addEventListener('designchange',showLayers);
 // Al parar, el instante se redondea a la centésima que usa el aviso de guardar: lo que ves es lo que se guarda.
 $('pause').addEventListener('click',()=>{if(!running){phase=(Math.round(phase*100)%100||1)/100;draw()}});
 showTools();

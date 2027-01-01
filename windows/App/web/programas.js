@@ -29,7 +29,6 @@ function showInstalled(){
   }));
   if(!$('prList').inert)$('prNote').textContent=!installed?'Buscando tus programas…':found.length?'':'No está en el menú Inicio. Prueba con Buscar un archivo.';
 }
-const plain=text=>text.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 async function pickProgram(){
   const [slot]=chosen;
   if(slot===undefined){say('Primero pulsa en el dibujo la tecla que quieres cambiar.');return}

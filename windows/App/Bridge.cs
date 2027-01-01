@@ -268,6 +268,9 @@ sealed class Bridge
             case "macros.restaurar":
                 return await SaveMacrosAsync(_lighting.RestoreMacros);
 
+            case "windows.escritura":
+                return new { idioma = InputLanguage.CurrentInputLanguage.LayoutName, signos = TypingLayout.Read() };
+
             case "programas.lista":
                 return (await _programs.ListAsync()).Select(Describe);
             case "programas.instalados":
@@ -291,7 +294,7 @@ sealed class Bridge
                 _presses.Tap(data.GetProperty("tecla").GetInt32());
                 return null;
             case "vista.cerrar":
-                _preview.Close();
+                await Task.Run(_preview.Close); // Si aún se está abriendo el sonido o la pantalla, la ventana no espera.
                 return null;
             case "pantalla.lista":
                 return await Task.Run(() => ScreenCapture.All().Select(s => new { id = s.Id, ancho = s.Width, alto = s.Height, principal = s.Main }).ToArray());

@@ -9,7 +9,7 @@ function change(fn,message){
 }
 $('undo').onclick=()=>{if(historyEdits.length){design=historyEdits.pop();refresh('Cambio deshecho.')}};
 $('reset').onclick=()=>change(()=>{design=defaults();phase=signaturePhase=0;editingOrder=false},'WASD en rojo, firma EITO en oro y onda arcoíris.');
-$('wasd').onclick=()=>change(()=>{for(const k of 'WASD')design.fixed['Key'+k]=$('paint').value},'WASD con el color elegido.');
+$('wasd').onclick=()=>change(()=>{design.paint=true;for(const k of 'WASD')design.fixed['Key'+k]=$('paint').value},'WASD con el color elegido.');
 $('clear').onclick=()=>change(()=>{design.fixed={}},'Colores fijos liberados.');
 function updatePaint(){
   $('hex').textContent=$('paint').value.toUpperCase();
@@ -28,6 +28,7 @@ for(const k of items){
   b.style.gridColumn=(x+1)+' / span '+w;b.style.gridRow=row+1;
   b.setAttribute('aria-label',label+(['Shift','Ctrl'].includes(label)?(x?' derecho':' izquierdo'):''));
   b.onclick=()=>editingOrder?toggleStep(code):change(()=>{
+    design.paint=true;
     if(design.fixed[code]===$('paint').value)delete design.fixed[code];
     else design.fixed[code]=$('paint').value;
   },label+(design.fixed[code]===$('paint').value?' vuelve a su efecto.':' con color fijo.'));
@@ -64,11 +65,8 @@ let guest=null;
 // La aplicación de Windows define pausedIsStill: en pausa se ve la imagen que se guardaría, con toda la firma encendida.
 const asStill=()=>!running&&typeof pausedIsStill!=='undefined';
 const signatureColor=i=>asStill()?design.signature.colors[i]:signatureAt(design.signature,i,signaturePhase);
-const backgroundColor=k=>backgroundAt(design,k,phase);
 function sample(k){
-  if(design.fixed[k.code])return design.fixed[k.code];
-  if(k.step>=0)return signatureColor(k.step);
-  return dim(backgroundColor(k),design.background/100);
+  return paintOf(design,k.code)??(k.step>=0?signatureColor(k.step):backdropAt(design,k,phase));
 }
 function draw(){
   if(guest)return guest();
@@ -78,7 +76,7 @@ function draw(){
   }
   painter.paint();
 }
-const movingBackground=()=>design.background>0&&design.effect!=='solid'&&items.some(k=>k.step<0&&!design.fixed[k.code]);
+const movingBackground=()=>design.backdrop&&design.background>0&&!['solid','mix'].includes(design.effect)&&items.some(k=>k.step<0&&!paintOf(design,k.code));
 const animated=()=>design.brightness>0&&(movingBackground()||
   (design.signature.mode!=='steady'&&items.some(k=>k.step>=0)));
 function tick(){
@@ -96,7 +94,7 @@ document.addEventListener('visibilitychange',schedule);
 $('pause').onclick=()=>{running=!running;refresh()};
 $('freeze').onclick=()=>change(()=>{
   design.fixed=Object.fromEntries(items.map(k=>[k.code,k.raw]));
-  design.signature.enabled=false;editingOrder=false;
+  design.paint=true;design.signature.enabled=false;editingOrder=false;
 },'Imagen fija de 80 teclas. Usa Deshacer para recuperar la animación.');
 
 function toggleStep(code){
@@ -160,9 +158,10 @@ function showOrder(){
   }
   [...panel.children].forEach((label,i)=>{
     label.firstElementChild.value=s.colors[i];
-    if(!s.enabled||design.fixed[s.keys[i]])label.style.removeProperty('--live');
-    label.classList.toggle('covered',Boolean(design.fixed[s.keys[i]]));
-    label.title=design.fixed[s.keys[i]]?'El color fijo tiene prioridad. Suelta esta tecla para animarla.':'Cambiar color de esta tecla';
+    const covered=Boolean(paintOf(design,s.keys[i]));
+    if(!s.enabled||covered)label.style.removeProperty('--live');
+    label.classList.toggle('covered',covered);
+    label.title=covered?'El color fijo tiene prioridad. Suelta esta tecla para animarla.':'Cambiar color de esta tecla';
   });
 }
 const fields={effect:'effect',dir:'direction',first:'first',second:'second',period:'periodSeconds',
@@ -179,10 +178,10 @@ for(const [id,prop] of Object.entries(fields)){
   input.onchange=()=>{editing=false};
 }
 function refresh(message){
-  const count=Object.keys(design.fixed).length,s=design.signature;
+  const painted=Object.keys(design.fixed).length,count=design.paint?painted:0,s=design.signature;
   let active=0;
   for(const k of items){
-    const value=design.fixed[k.code];k.b.setAttribute('aria-pressed',Boolean(value));
+    const value=paintOf(design,k.code);k.b.setAttribute('aria-pressed',Boolean(value));
     k.step=signatureStep(design,k.code);
     if(k.step>=0){k.b.dataset.step=k.step+1;active++}
     else delete k.b.dataset.step;
@@ -190,9 +189,9 @@ function refresh(message){
   }
   for(const [id,key] of Object.entries(fields))$(id).value=owner(id)[key];
   showOrder();
-  $('first').hidden=['rainbow','rings','spiral'].includes(design.effect);
+  $('first').hidden=['rainbow','rings','spiral','mix'].includes(design.effect);
   $('second').hidden=!['two','aurora'].includes(design.effect);
-  $('dir').hidden=['solid','pulse'].includes(design.effect);
+  $('dir').hidden=['solid','pulse','mix'].includes(design.effect);
   const directions=design.effect==='rings'?['Hacia fuera','Hacia dentro']:
     design.effect==='spiral'?['Horario','Antihorario']:['Derecha','Izquierda'];
   directions.forEach((txt,i)=>$('dir').options[i].textContent=txt);
@@ -204,7 +203,7 @@ function refresh(message){
   $('summary').textContent=count+' fijas · '+active+' de firma · '+(80-count-active)+' de fondo';
   $('hint').textContent=editingOrder?'Pulsa para añadir o quitar pasos.':
     s.enabled&&active<s.keys.length?'Las teclas fijas tienen prioridad sobre la firma.':'Pulsa para fijar. Repite el color para soltar.';
-  $('undo').disabled=!historyEdits.length;$('clear').disabled=!count;$('freeze').disabled=count===80;
+  $('undo').disabled=!historyEdits.length;$('clear').disabled=!painted;$('freeze').disabled=count===80;
   profileButtons();
   if(message)say(message);
   draw();schedule();document.dispatchEvent(new Event('designchange'));

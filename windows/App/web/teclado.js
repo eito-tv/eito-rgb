@@ -42,8 +42,11 @@ const effectBytes=()=>{
   const e=effectOf(prefs.efecto.id),{velocidad,brillo,opcion,color}=prefs.efecto,single=e.color!==false&&!prefs.efecto.arcoiris;
   return {id:e.id,velocidad,brillo,opcion:e.options?opcion:0,color:single?toLight(color):null};
 };
+// Los 80 colores de un diseño, como cantidad de luz.
+const lightOf=leds=>Uint8Array.from(leds.flatMap(([,c])=>rgb(toLight(c))));
 function alreadyThere(){
   if(!kb.modo||kb.vivo!=='off')return false;
+  if(inGradient())return shownSlot()>0&&Boolean(pictures())&&equal(pictures()[shownSlot()],lightOf(gradientLeds(prefs.efecto)));
   if(tab==='memoria')return shownSlot()===memorySlot;
   const m=effectBytes(),speed=effectOf(m.id).speed===false?kb.modo[1]:4-m.velocidad,light=!m.color||m.color==='#ffffff'?[250,255,250]:rgb(m.color);
   return tab==='efectos'&&[m.id,speed,m.brillo,m.opcion<<4|(m.color?7:8),...light].every((v,i)=>v===kb.modo[i]);
@@ -57,7 +60,7 @@ function showKeyboard(){
   show('restore',Boolean(kb.respaldo)&&!on);$('restore').disabled=!free||!kb.puedeRestaurar;
   if(inKeys()||tab==='probar')show('restore',false);
   show('restoreKeys',inKeys()&&Boolean(keysBackup()));$('restoreKeys').disabled=!free;
-  show('similar',tab==='disenos'&&(animated()||!dirty()&&Boolean(moves[selected])));
+  show('similar',tab==='disenos'&&(animated()||design.backdrop&&design.effect==='mix'||!dirty()&&Boolean(moves[selected])));
   show('stop',kb.vivo!=='off');$('stop').disabled=!free;$('stop').textContent=kb.vivo==='left'?'Recuperar la luz':'Detener';
   if(tab==='probar'){show('apply',false);$('apply').disabled=true;return}
   if(tab==='perfiles'||tab==='macros'){
@@ -74,7 +77,7 @@ function showKeyboard(){
   }
   const there=alreadyThere(),empty=tab==='memoria'&&(!pictures()||isDark(pictures()[memorySlot]));
   show('apply',!mine);
-  $('apply').textContent=tab==='efectos'?(there?'Ya está puesto':'Poner este efecto'):tab==='memoria'?(there?'Se está mostrando':'Mostrar en el teclado'):tab==='disenos'?'Guardar en el teclado…':'Poner en el teclado';
+  $('apply').textContent=tab==='efectos'?(there?'Ya está puesto':inGradient()?'Guardar en el teclado…':'Poner este efecto'):tab==='memoria'?(there?'Se está mostrando':'Mostrar en el teclado'):tab==='disenos'?'Guardar en el teclado…':'Poner en el teclado';
   $('apply').disabled=!free||!kb.puedeEscribir||there||empty;
 }
 // Tras leer el teclado también cambian las miniaturas de Memoria.
@@ -146,7 +149,7 @@ on('vivo',({estado,motivo})=>{
 $('apply').onclick=e=>{
   if(!e.isTrusted)return;
   if(inKeys())({macros:saveMacros,perfiles:useProfile}[tab]??saveKeys)();
-  else if(tab==='disenos')openOperation(false);
+  else if(tab==='disenos'||inGradient())openOperation(false);
   else if(tab==='efectos')order('Poniendo el efecto','teclado.efecto',effectBytes());
   else if(tab==='memoria')order('Mostrando la foto '+(memorySlot+1),'teclado.mostrar',{patron:memorySlot});
   else startLive();
@@ -156,13 +159,14 @@ document.addEventListener('designchange',()=>{if(tab==='disenos')showKeyboard()}
 $('restoreKeys').onclick=e=>{if(e.isTrusted)(tab==='macros'?restoreMacros:restoreKeys)()};
 // Lo que más se parece al diseño y sí se mueve en el teclado: con fondo arcoíris, el efecto propio; con otros, sus colores en Movimiento.
 $('similar').onclick=()=>{
-  const {effect,direction}=design,own=dirty()?null:moves[selected];
+  const {effect,direction,mix}=design,own=dirty()?null:moves[selected];
   if(own){
     Object.assign(prefs.movimiento,{estilo:own[0],arcoiris:false,colores:own[1],wasd:Boolean(own[2]),velocidad:own[3]??5});
     motionLooks=new Map();openTab('movimiento');say('Es lo que más se parece a tu diseño y sí se mueve. Pulsa Poner en el teclado.');return;
   }
-  if(['rainbow','rings','spiral'].includes(effect)){
-    const fx=prefs.efecto;
+  if(effect==='mix')moveColors(mix.colors,'Son los colores de tu diseño, moviéndose en todo el teclado. Pulsa Poner en el teclado.');
+  else if(['rainbow','rings','spiral'].includes(effect)){
+    const fx=prefs.efecto;fx.mezcla=null;
     fx.id={rings:11,spiral:15}[effect]??4;fx.opcion=direction==='left'?1:0;fx.arcoiris=true;
     openTab('efectos');say('Este efecto mueve todo el teclado y se queda aunque cierres la app. Pulsa Poner este efecto.');
   }else{
@@ -177,18 +181,19 @@ $('memEdit').onclick=()=>{
   const seen=ledsFrom(asSeen(pictures()[memorySlot])),name=slotName(memorySlot).toLowerCase();
   openTab('disenos');
   change(()=>{
-    design.brightness=100;design.signature.enabled=false;
+    design.brightness=100;design.signature.enabled=false;design.paint=true;
     design.fixed=Object.fromEntries(items.map((k,i)=>[k.code,seen[i][1]]));
   },'Ya puedes retocar la '+name+'. Tu teclado sigue igual.');
 };
 
 // Aviso para guardar una imagen o volver a la luz de antes. Lee el teclado, pide un permiso y espera el clic.
 let permit=null,pixels=null,opRun=0,opSlot=4;
+let opWhat=null; // Lo que se guarda: el diseño abierto o el degradado de Efectos, con su nombre, y si en la pantalla se mueve.
 const line=text=>{const li=document.createElement('li');li.textContent=text;return li};
 function preview(){
-  const leds=ledsOf(stillOf(design,$('opPhase').value/100));
-  pixels=Uint8Array.from(leds.flatMap(([,c])=>rgb(toLight(c))));
-  show('opMoment',movingBackground());
+  const leds=ledsOf(stillOf(opWhat.design,$('opPhase').value/100));
+  pixels=lightOf(leds);
+  show('opMoment',opWhat.design===design&&movingBackground());
   drawLeds($('opImage'),leds,Math.min(560,innerWidth-140));
 }
 $('opPhase').oninput=preview;
@@ -204,7 +209,7 @@ function showSlots(){
   }));
   const dark=isDark(pixels),ours=kb.respaldo?.patrones.some(p=>p.patron===opSlot),empty=isDark(all[opSlot]);
   $('opNote').textContent=dark?'Está todo apagado. Sube el brillo o elige otros colores.':
-    !isStill(design)&&animated()?'En el teclado queda quieto, como esta foto. Si lo quieres con movimiento, usa Movimiento o Efectos.':'Así quedará en tu teclado.';
+    opWhat.moves?'En el teclado queda quieto, como esta foto. Si lo quieres con movimiento, usa Movimiento o Efectos.':'Así quedará en tu teclado.';
   $('opList').replaceChildren(
     line(empty?'La foto '+(opSlot+1)+' está vacía.':ours?'Cambia la foto '+(opSlot+1)+', que guardaste antes.':
       'La foto '+(opSlot+1)+' ya tiene algo. Primero se guarda una copia en tu PC.'),
@@ -214,8 +219,9 @@ function showSlots(){
 }
 async function openOperation(restoring,slot=4){
   const run=++opRun,dialog=$('operation'),confirm=$('opConfirm');
+  opWhat=inGradient()?{name:gradientName(),design:gradientOf(prefs.efecto),moves:false}:{name:nameOf(selected),design,moves:!isStill(design)&&animated()};
   permit=null;opSlot=slot;confirm.dataset.restoring=restoring?'1':'';
-  $('opTitle').textContent=restoring?'Volver a la luz de antes':'Guardar «'+nameOf(selected)+'» en el teclado';
+  $('opTitle').textContent=restoring?'Volver a la luz de antes':'Guardar «'+opWhat.name+'» en el teclado';
   $('opResult').textContent='';$('opNote').textContent='Leyendo el teclado…';$('opList').replaceChildren();$('opSlots').replaceChildren();
   show('opChoice',false);show('opProgress',false);show('opImage',!restoring);show('opMoment',false);show('opConfirm',true);show('opSlots',!restoring);
   confirm.disabled=true;confirm.textContent=restoring?'Volver a la luz de antes':'Guardar';
@@ -309,7 +315,7 @@ $('pause').addEventListener('click',()=>{playing=prefs.animar=running;keepPrefs(
   const known=[kb.modo,kb.respaldo?.modo].find(m=>m&&effectOf(m[0]));
   if(first&&known){
     const {id,velocidad,brillo,opcion,color:own}=readMode(known);
-    Object.assign(prefs.efecto,{id,velocidad,brillo,opcion:Math.min(opcion,(effectOf(id).options?.length??1)-1),arcoiris:!own},own?{color:own}:{});
+    Object.assign(prefs.efecto,{id,mezcla:null,velocidad,brillo,opcion:Math.min(opcion,(effectOf(id).options?.length??1)-1),arcoiris:!own},own?{color:own}:{});
     keepPrefs();
   }
 })();
